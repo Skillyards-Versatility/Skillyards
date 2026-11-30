@@ -6,7 +6,7 @@ export const leaves = pgTable("leaves", {
   id: uuid("id").defaultRandom().primaryKey(),
   userId: uuid("user_id")
     .notNull()
-    .references(() => users.id),
+    .references(() => users.id, { onDelete: "cascade" }),
   startDate: timestamp("start_date").notNull(),
   endDate: timestamp("end_date").notNull(),
   type: text("type").notNull(), // CASUAL, SICK, UNPAID
@@ -14,7 +14,9 @@ export const leaves = pgTable("leaves", {
   status: text("status").default("PENDING").notNull(), // PENDING, APPROVED, REJECTED
   isHalfDay: boolean("is_half_day").default(false).notNull(),
   halfDayPeriod: text("half_day_period"), // MORNING or EVENING
-  approvedById: uuid("approved_by_id").references(() => users.id),
+  approvedById: uuid("approved_by_id").references(() => users.id, {
+    onDelete: "set null",
+  }),
   rejectionReason: text("rejection_reason"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
