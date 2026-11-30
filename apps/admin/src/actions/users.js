@@ -1,6 +1,6 @@
 "use server";
 
-import { db, users } from "@repo/db";
+import { db, users, leaves, students, conversations } from "@repo/db";
 import { eq, desc, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
@@ -187,7 +187,22 @@ export async function deleteUser(id) {
   }
 
   try {
-    await db.delete(users).where(eq(users.id, id));
+    await db.transaction(async (tx) => {
+      await tx.delete(leaves).where(eq(leaves.userId, id));
+      await tx
+        .update(leaves)
+        .set({ approvedById: null })
+        .where(eq(leaves.approvedById, id));
+      await tx
+        .update(students)
+        .set({ assignedTo: null })
+        .where(eq(students.assignedTo, id));
+      await tx
+        .update(conversations)
+        .set({ createdBy: null })
+        .where(eq(conversations.createdBy, id));
+      await tx.delete(users).where(eq(users.id, id));
+    });
     revalidatePath("/users");
     return { success: true };
   } catch (err) {

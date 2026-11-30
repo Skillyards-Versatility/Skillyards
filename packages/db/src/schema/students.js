@@ -22,7 +22,9 @@ export const students = pgTable("students", {
   batchId: uuid("batch_id").references(() => batches.id),
   batchName: text("batch_name"),
 
-  assignedTo: uuid("assigned_to").references(() => users.id),
+  assignedTo: uuid("assigned_to").references(() => users.id, {
+    onDelete: "set null",
+  }),
 
   laptopOpted: boolean("laptop_opted").default(false).notNull(),
   laptopOptedAt: timestamp("laptop_opted_at"),
