@@ -776,17 +776,36 @@ export default function LeadsDirectoryPage() {
                       <td className="crm-td text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
                           {(lead.normalizedPhone || lead.phone) && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setOutreachLead(lead);
-                              }}
-                              title={`1-Click WhatsApp & Outreach to ${leadName}`}
-                              className="p-1.5 sm:p-2 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366] text-[#128C7E] hover:text-white border border-[#25D366]/30 transition-all active:scale-90 cursor-pointer shadow-xs inline-flex items-center justify-center"
-                            >
-                              <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  startCall({
+                                    leadId: lead.id,
+                                    name: leadName,
+                                    phone: lead.normalizedPhone || lead.phone,
+                                    courseInterest: lead.enquiryCourse || "Admissions Consultation",
+                                  });
+                                }}
+                                title={`1-Click WebRTC Call to ${leadName} (${lead.normalizedPhone || lead.phone})`}
+                                className="p-1.5 rounded-lg bg-[#2E7559]/15 hover:bg-[#2E7559] text-[#1e5842] hover:text-white border border-[#2E7559]/35 hover:shadow-md hover:shadow-[#2E7559]/25 transition-all duration-150 active:scale-90 cursor-pointer shadow-xs inline-flex items-center justify-center group"
+                              >
+                                <Phone className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setOutreachLead(lead);
+                                }}
+                                title={`1-Click WhatsApp & Outreach to ${leadName}`}
+                                className="p-1.5 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366] text-[#128C7E] hover:text-white border border-[#25D366]/30 transition-all active:scale-90 cursor-pointer shadow-xs inline-flex items-center justify-center"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                              </button>
+                            </>
                           )}
                           <Link
                             href={`/leads/${lead.id}`}
