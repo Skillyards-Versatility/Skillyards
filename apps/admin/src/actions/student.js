@@ -67,6 +67,37 @@ export async function deleteStudent(studentId) {
   }
 }
 
+export async function completeBatch(batchId, force = false) {
+  try {
+    await requireAdmin();
+
+    const res = await fetch(`${API}/api/batches/${batchId}/complete`, {
+      method: "POST",
+      headers: await getAuthHeaders(),
+      body: JSON.stringify({ force }),
+    });
+
+    const data = await res.json();
+
+    if (res.status === 409 && data?.requiresConfirmation) {
+      return data;
+    }
+
+    if (!res.ok) {
+      throw new Error(data?.error || data?.message || "Failed to complete batch");
+    }
+
+    revalidateTag("students");
+    revalidateTag("batches");
+    revalidatePath("/students");
+    revalidatePath("/dashboard");
+    return data;
+  } catch (err) {
+    console.error("[ADMIN][ERROR] completeBatch:", err.message);
+    throw err;
+  }
+}
+
 export async function updateStudentPlan(studentId, planData) {
   try {
     await requireAdmin();

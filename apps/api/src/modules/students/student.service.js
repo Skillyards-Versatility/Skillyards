@@ -63,6 +63,6 @@ export async function assignBatchToStudent(db, studentId, batchId, batchName) {
   return studentRepo.updateStudentBatch(db, studentId, batchId, batchName);
 }
 
-export async function getDashboardStats(db) {
-  return studentRepo.getStudentStats(db);
+export async function getDashboardStats(db, scope = "ongoing") {
+  return studentRepo.getStudentStats(db, scope);
 }

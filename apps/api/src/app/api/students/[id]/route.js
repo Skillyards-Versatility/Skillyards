@@ -52,6 +52,12 @@ async function patchHandler(req, { context, ctx, resource: student }) {
     updatedAt: new Date(),
   };
 
+  if (result.data.status === "completed" && student.status !== "completed") {
+    setValues.completedAt = new Date();
+  } else if (result.data.status === "active") {
+    setValues.completedAt = null;
+  }
+
   if (!result.data.laptopOpted) {
     setValues.laptopOptedAt = null;
   } else if (!student.laptopOptedAt || laptopStatusChanged) {

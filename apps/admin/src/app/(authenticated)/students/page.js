@@ -5,16 +5,13 @@ import { API } from "@/lib/api";
 import { getAuthHeaders, getSession } from "@/lib/auth";
 import { StudentsDirectoryClient } from "@/components/students/StudentsDirectoryClient";
 
-async function getStudents(limit = 100, offset = 0) {
+async function getStudents(limit = 100, offset = 0, status = "active") {
   try {
     const res = await fetch(
-      `${API}/api/students?limit=${limit}&offset=${offset}`,
+      `${API}/api/students?limit=${limit}&offset=${offset}&status=${status}`,
       {
         headers: await getAuthHeaders(),
-        next: {
-          revalidate: 60,
-          tags: ["students"],
-        },
+        cache: "no-store",
       },
     );
 
@@ -66,16 +63,26 @@ export default async function StudentsListPage({ searchParams }) {
   const settings = await getSettings();
   if (settings.students_feature === false) redirect("/dashboard");
 
-  const { limit = 100, offset = 0 } = await searchParams;
+  const { limit = 100, offset = 0, status = "active" } = await searchParams;
+  const scope =
+    status === "all"
+      ? "all"
+      : status === "completed"
+        ? "completed"
+        : "ongoing";
+
   const [students, batches, stats] = await Promise.all([
-    getStudents(limit, offset),
+    getStudents(limit, offset, status),
     getBatches(),
     (async () => {
       try {
-        const statsRes = await fetch(`${API}/api/students/stats`, {
-          headers: await getAuthHeaders(),
-          cache: "no-store",
-        });
+        const statsRes = await fetch(
+          `${API}/api/students/stats?scope=${scope}`,
+          {
+            headers: await getAuthHeaders(),
+            cache: "no-store",
+          },
+        );
         return statsRes.ok ? await statsRes.json() : { totalStudents: 0 };
       } catch (err) {
         console.error(
@@ -117,6 +124,7 @@ export default async function StudentsListPage({ searchParams }) {
         totalStudents={totalStudents}
         limit={limit}
         offset={offset}
+        statusFilter={status}
       />
     </div>
   );

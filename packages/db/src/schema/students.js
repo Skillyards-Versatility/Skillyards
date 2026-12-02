@@ -31,6 +31,11 @@ export const students = pgTable("students", {
 
   photoKey: text("photo_key"),
 
+  status: text("status").default("active").notNull(), // active | completed | dropped
+  completedAt: timestamp("completed_at"),
+  certificateKey: text("certificate_key"),
+  placedCompany: text("placed_company"),
+
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

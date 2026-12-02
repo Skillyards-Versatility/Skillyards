@@ -94,6 +94,24 @@ export const createStudentSchema = z
       .nullable()
       .optional()
       .transform((v) => (v ? v : null)),
+
+    status: z.enum(["active", "completed", "dropped"]).optional(),
+
+    certificateKey: z
+      .string()
+      .trim()
+      .or(z.literal(""))
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
+
+    placedCompany: z
+      .string()
+      .trim()
+      .or(z.literal(""))
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
   })
   .refine((data) => data.finalFee <= data.totalFee, {
     message: "Final fee cannot exceed total fee",

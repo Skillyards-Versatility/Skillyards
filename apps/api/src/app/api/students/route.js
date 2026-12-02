@@ -17,6 +17,7 @@ async function getHandler(req) {
   const enrolledIn = searchParams.get("enrolledIn");
   const startDate = searchParams.get("startDate");
   const endDate = searchParams.get("endDate");
+  const status = searchParams.get("status");
   const laptopOptedParam = searchParams.get("laptopOpted");
   const laptopOpted =
     laptopOptedParam === "true"
@@ -32,6 +33,7 @@ async function getHandler(req) {
     startDate,
     endDate,
     laptopOpted,
+    status,
   });
   return Response.json(data);
 }

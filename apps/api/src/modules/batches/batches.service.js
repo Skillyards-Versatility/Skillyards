@@ -11,3 +11,7 @@ export async function createBatch(db, data) {
 export async function getBatch(db, batchId) {
   return batchRepo.getBatchById(db, batchId);
 }
+
+export async function updateBatch(db, batchId, data) {
+  return batchRepo.updateBatchRecord(db, batchId, data);
+}

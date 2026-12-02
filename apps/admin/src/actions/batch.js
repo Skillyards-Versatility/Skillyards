@@ -84,3 +84,27 @@ export async function assignStudentBatch(studentId, batchId, batchName) {
     throw err;
   }
 }
+
+export async function updateBatchStatus(batchId, status) {
+  try {
+    const res = await fetch(`${API}/api/batches/${batchId}`, {
+      method: "PATCH",
+      headers: await getAuthHeaders(),
+      body: JSON.stringify({ status }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to update batch status");
+    }
+
+    revalidateTag("batches");
+    revalidatePath("/students");
+    revalidatePath("/dashboard");
+    return data;
+  } catch (err) {
+    console.error("[ADMIN][ERROR] updateBatchStatus:", err.message);
+    throw err;
+  }
+}

@@ -46,3 +46,21 @@ export async function getBatchById(db, batchId) {
     .limit(1);
   return res[0] || null;
 }
+
+export async function updateBatchRecord(db, batchId, data) {
+  const setValues = { updatedAt: new Date() };
+  if (data.name !== undefined) setValues.name = data.name;
+  if (data.courseName !== undefined) setValues.courseName = data.courseName;
+  if (data.description !== undefined)
+    setValues.description = data.description || null;
+  if (data.startDate !== undefined)
+    setValues.startDate = data.startDate ? new Date(data.startDate) : null;
+  if (data.status !== undefined) setValues.status = data.status;
+
+  const updated = await db
+    .update(batches)
+    .set(setValues)
+    .where(eq(batches.id, batchId))
+    .returning();
+  return updated[0] || null;
+}
