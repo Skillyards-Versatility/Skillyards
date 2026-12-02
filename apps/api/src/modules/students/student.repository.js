@@ -1,4 +1,4 @@
-import { eq, and, gte, lte, desc, sql } from "drizzle-orm";
+import { eq, and, gte, lte, desc, sql, inArray } from "drizzle-orm";
 import { students, payments } from "@repo/db";
 
 // Helper to calculate calendar month boundaries or custom ranges
@@ -68,6 +68,10 @@ export async function getStudentsWithPayments(
       createdAt: students.createdAt,
       laptopOpted: students.laptopOpted,
       photoKey: students.photoKey,
+      status: students.status,
+      completedAt: students.completedAt,
+      certificateKey: students.certificateKey,
+      placedCompany: students.placedCompany,
       totalPaid: sql`COALESCE(SUM(${payments.amount}), 0)`,
     })
     .from(students)
@@ -103,6 +107,14 @@ export async function getStudentsWithPayments(
     conditions.push(eq(students.laptopOpted, Boolean(filters.laptopOpted)));
   }
 
+  if (filters.status && filters.status !== "all") {
+    if (filters.status === "ongoing_and_completed") {
+      conditions.push(inArray(students.status, ["active", "completed"]));
+    } else {
+      conditions.push(eq(students.status, filters.status));
+    }
+  }
+
   if (conditions.length > 0) {
     query = query.where(and(...conditions));
   }
@@ -128,8 +140,15 @@ export async function updateStudentBatch(db, studentId, batchId, batchName) {
   return updated[0] || null;
 }
 
-export async function getStudentStats(db) {
-  const result = await db
+export async function getStudentStats(db, scope = "ongoing") {
+  const scopeCondition =
+    scope === "ongoing"
+      ? eq(students.status, "active")
+      : scope === "completed"
+        ? eq(students.status, "completed")
+        : inArray(students.status, ["active", "completed"]);
+
+  let countQuery = db
     .select({
       totalCount: sql`COUNT(DISTINCT ${students.id})`,
       totalCollected: sql`COALESCE(SUM(${payments.amount}), 0)`,
@@ -137,11 +156,18 @@ export async function getStudentStats(db) {
     .from(students)
     .leftJoin(payments, sql`${payments.studentId} = ${students.id}`);
 
-  const pendingResult = await db
+  let pendingQuery = db
     .select({
-      totalFinalFee: sql`SUM(${students.finalFee})`,
+      totalFinalFee: sql`COALESCE(SUM(${students.finalFee}), 0)`,
     })
     .from(students);
+
+  if (scopeCondition) {
+    countQuery = countQuery.where(scopeCondition);
+    pendingQuery = pendingQuery.where(scopeCondition);
+  }
+
+  const [result, pendingResult] = await Promise.all([countQuery, pendingQuery]);
 
   const totalCollected = Number(result[0]?.totalCollected || 0);
   const totalCount = Number(result[0]?.totalCount || 0);

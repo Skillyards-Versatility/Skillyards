@@ -6,8 +6,10 @@ import { canAccessStudent } from "@/lib/permissions";
 /**
  * SECURED STUDENT STATS HANDLER (Dashboard)
  */
-async function getHandler() {
-  const data = await getDashboardStats(db);
+async function getHandler(req) {
+  const { searchParams } = new URL(req.url);
+  const scope = searchParams.get("scope") || "ongoing";
+  const data = await getDashboardStats(db, scope);
   return Response.json(data);
 }
 

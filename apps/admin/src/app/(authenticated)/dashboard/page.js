@@ -4,6 +4,7 @@ import { RecentTransactionsTable } from "@/components/dashboard/RecentTransactio
 import { LatestStudentsTable } from "@/components/dashboard/LatestStudentsTable";
 
 import { RefreshButton } from "@/components/dashboard/RefreshButton";
+import { DashboardScopeFilter } from "@/components/dashboard/DashboardScopeFilter";
 
 export const dynamic = "force-dynamic";
 
@@ -17,11 +18,18 @@ async function getDashboardData(
   laptopOpted,
   limit = 10,
   offset = 0,
+  scope = "ongoing",
 ) {
   try {
     const headers = await getAuthHeaders();
+    const statusParam =
+      scope === "completed"
+        ? "completed"
+        : scope === "all"
+          ? "ongoing_and_completed"
+          : "active";
 
-    let latestUrl = `${API}/api/students?limit=${limit}&offset=${offset}&enrolledIn=${enrolledIn}`;
+    let latestUrl = `${API}/api/students?limit=${limit}&offset=${offset}&enrolledIn=${enrolledIn}&status=${statusParam}`;
     if (enrolledIn === "custom" && startDate) {
       latestUrl += `&startDate=${startDate}`;
       if (endDate) {
@@ -33,8 +41,14 @@ async function getDashboardData(
     }
 
     const [statsRes, outstandingRes, latestRes] = await Promise.all([
-      fetch(`${API}/api/students/stats`, { headers, cache: "no-store" }),
-      fetch(`${API}/api/students?limit=5`, { headers, cache: "no-store" }),
+      fetch(`${API}/api/students/stats?scope=${scope}`, {
+        headers,
+        cache: "no-store",
+      }),
+      fetch(`${API}/api/students?limit=5&status=${statusParam}`, {
+        headers,
+        cache: "no-store",
+      }),
       fetch(latestUrl, { headers, cache: "no-store" }),
     ]);
 
@@ -59,6 +73,7 @@ export default async function DashboardPage({ searchParams }) {
   const startDate = params.startDate || "";
   const endDate = params.endDate || "";
   const laptopOpted = params.laptopOpted || "all";
+  const scope = params.scope || "ongoing";
   const page = parseInt(params.latestPage || "1");
   const limit = 5;
   const offset = (page - 1) * limit;
@@ -70,6 +85,7 @@ export default async function DashboardPage({ searchParams }) {
     laptopOpted,
     limit + 1,
     offset,
+    scope,
   );
   const lastUpdated = new Date().toLocaleTimeString("en-IN", {
     hour: "2-digit",
@@ -89,7 +105,10 @@ export default async function DashboardPage({ searchParams }) {
               System metrics and fee collection overview.
             </p>
           </div>
-          <RefreshButton />
+          <div className="flex flex-wrap items-center gap-3">
+            <DashboardScopeFilter scope={scope} />
+            <RefreshButton />
+          </div>
         </div>
         <div className="bg-destructive/10 border border-destructive/20 text-destructive p-8 rounded-xl flex flex-col items-center justify-center space-y-4">
           <Activity className="h-8 w-8" />
@@ -135,7 +154,10 @@ export default async function DashboardPage({ searchParams }) {
             System metrics and fee collection overview.
           </p>
         </div>
-        <RefreshButton />
+        <div className="flex flex-wrap items-center gap-3">
+          <DashboardScopeFilter scope={scope} />
+          <RefreshButton />
+        </div>
       </div>
 
       <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-3">

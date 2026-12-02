@@ -12,10 +12,12 @@ import {
   Trash2,
   Loader2,
   Laptop,
+  CheckCircle2,
+  RotateCcw,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { deleteStudent } from "@/actions/student";
+import { deleteStudent, updateStudent } from "@/actions/student";
 import { AssignBatchModal } from "./AssignBatchModal";
 import { EditStudentModal } from "./EditStudentModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -39,6 +41,7 @@ export function StudentTable({
   totalStudents = 0,
   limit = 100,
   offset = 0,
+  statusFilter = "active",
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -46,8 +49,10 @@ export function StudentTable({
   const [editingStudent, setEditingStudent] = useState(null);
   const [editingDetailsStudent, setEditingDetailsStudent] = useState(null);
   const [deletingIds, setDeletingIds] = useState([]);
+  const [updatingStatusIds, setUpdatingStatusIds] = useState([]);
 
   const [confirmDeleteStudent, setConfirmDeleteStudent] = useState(null);
+  const [confirmStatusStudent, setConfirmStatusStudent] = useState(null);
 
   const handleDeleteStudent = (student) => {
     setConfirmDeleteStudent(student);
@@ -234,12 +239,25 @@ export function StudentTable({
                         )}
                       </div>
                       <div className="min-w-0">
-                        <Link
-                          href={`/students/${student.id}`}
-                          className="hover:text-primary transition-colors block truncate"
-                        >
-                          {student.name}
-                        </Link>
+                        <div className="flex items-center gap-1.5">
+                          <Link
+                            href={`/students/${student.id}`}
+                            className="hover:text-primary transition-colors block truncate"
+                          >
+                            {student.name}
+                          </Link>
+                          {student.status && student.status !== "active" && (
+                            <span
+                              className={`shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${
+                                student.status === "completed"
+                                  ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                  : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              {student.status}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-xs text-muted-foreground font-normal mt-0.5 truncate">
                           {student.email || student.phone || "-"}
                         </div>
@@ -323,6 +341,43 @@ export function StudentTable({
                       </button>
                       {canEdit && (
                         <button
+                          onClick={() =>
+                            setConfirmStatusStudent({
+                              student,
+                              nextStatus:
+                                student.status === "completed"
+                                  ? "active"
+                                  : "completed",
+                            })
+                          }
+                          disabled={updatingStatusIds.includes(student.id)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                            student.status === "completed"
+                              ? "text-amber-700 dark:text-amber-400 border-amber-500/20 hover:bg-amber-500/10"
+                              : "text-emerald-700 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/10"
+                          }`}
+                          title={
+                            student.status === "completed"
+                              ? "Reactivate Student"
+                              : "Mark Course Completed"
+                          }
+                        >
+                          {updatingStatusIds.includes(student.id) ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : student.status === "completed" ? (
+                            <RotateCcw className="w-3.5 h-3.5" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {student.status === "completed"
+                              ? "Reactivate"
+                              : "Complete"}
+                          </span>
+                        </button>
+                      )}
+                      {canEdit && (
+                        <button
                           onClick={() => handleDeleteStudent(student)}
                           disabled={deletingIds.includes(student.id)}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/10 border border-destructive/20 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
@@ -365,7 +420,9 @@ export function StudentTable({
           <button
             onClick={() => {
               const newOffset = Math.max(0, offset - limit);
-              router.push(`?limit=${limit}&offset=${newOffset}`);
+              router.push(
+                `?status=${statusFilter}&limit=${limit}&offset=${newOffset}`,
+              );
             }}
             disabled={offset === 0}
             className="px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -375,7 +432,9 @@ export function StudentTable({
           <button
             onClick={() => {
               const newOffset = offset + limit;
-              router.push(`?limit=${limit}&offset=${newOffset}`);
+              router.push(
+                `?status=${statusFilter}&limit=${limit}&offset=${newOffset}`,
+              );
             }}
             disabled={offset + limit >= totalStudents}
             className="px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -408,6 +467,60 @@ export function StudentTable({
           onSuccess={() => {
             if (onStudentUpdated) onStudentUpdated();
           }}
+        />
+      )}
+
+      {/* Confirm Status Change Dialog (with fee guard) */}
+      {confirmStatusStudent && (
+        <ConfirmDialog
+          title={
+            confirmStatusStudent.nextStatus === "completed" &&
+            Number(confirmStatusStudent.student.balance) > 0
+              ? "Pending Fees Warning"
+              : confirmStatusStudent.nextStatus === "completed"
+                ? "Mark Course Completed"
+                : "Reactivate Student"
+          }
+          message={
+            confirmStatusStudent.nextStatus === "completed" &&
+            Number(confirmStatusStudent.student.balance) > 0
+              ? `${confirmStatusStudent.student.name} still has ₹${Number(confirmStatusStudent.student.balance).toLocaleString()} balance due. Mark course completed anyway?`
+              : confirmStatusStudent.nextStatus === "completed"
+                ? `Mark ${confirmStatusStudent.student.name} as course completed?`
+                : `Move ${confirmStatusStudent.student.name} back to active students?`
+          }
+          confirmLabel={
+            confirmStatusStudent.nextStatus === "completed"
+              ? "Mark Completed"
+              : "Reactivate"
+          }
+          variant={
+            confirmStatusStudent.nextStatus === "completed" &&
+            Number(confirmStatusStudent.student.balance) > 0
+              ? "danger"
+              : "default"
+          }
+          onConfirm={async () => {
+            const { student, nextStatus } = confirmStatusStudent;
+            setConfirmStatusStudent(null);
+            setUpdatingStatusIds((prev) => [...prev, student.id]);
+            try {
+              await updateStudent(student.id, { status: nextStatus });
+              toast.success(
+                nextStatus === "completed"
+                  ? "Student marked completed"
+                  : "Student reactivated",
+              );
+              if (onStudentUpdated) onStudentUpdated();
+            } catch (err) {
+              toast.error(err.message || "Failed to update student status");
+            } finally {
+              setUpdatingStatusIds((prev) =>
+                prev.filter((id) => id !== student.id),
+              );
+            }
+          }}
+          onCancel={() => setConfirmStatusStudent(null)}
         />
       )}
 

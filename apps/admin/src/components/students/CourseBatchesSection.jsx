@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Users, Layers, Filter, CheckCircle2, Clock } from "lucide-react";
+import { Plus, Users, Layers, Filter, CheckCircle2, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+import { completeBatch } from "@/actions/student";
+import { updateBatchStatus } from "@/actions/batch";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CreateBatchModal } from "./CreateBatchModal";
 
 export function CourseBatchesSection({
@@ -9,9 +13,50 @@ export function CourseBatchesSection({
   activeBatchId,
   onSelectBatch,
   onBatchCreated,
+  canEdit = false,
 }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCourseForNew, setSelectedCourseForNew] = useState("");
+  const [completingBatchId, setCompletingBatchId] = useState(null);
+  const [confirmBatch, setConfirmBatch] = useState(null);
+
+  const handleCompleteBatch = async (batch, force = false) => {
+    setCompletingBatchId(batch.id);
+    try {
+      const res = await completeBatch(batch.id, force);
+      if (res?.requiresConfirmation) {
+        setConfirmBatch({ batch, unpaidStudents: res.unpaidStudents || [] });
+        return;
+      }
+      toast.success(
+        `Batch "${batch.name}" marked completed (${res.completedCount || 0} students graduated).`,
+      );
+      setConfirmBatch(null);
+      if (onBatchCreated) onBatchCreated();
+    } catch (err) {
+      toast.error(err.message || "Failed to complete batch");
+    } finally {
+      setCompletingBatchId(null);
+    }
+  };
+
+  const handleStatusChange = async (batch, nextStatus) => {
+    if (nextStatus === batch.status) return;
+    if (nextStatus === "completed") {
+      setConfirmBatch({ batch, unpaidStudents: null });
+      return;
+    }
+    setCompletingBatchId(batch.id);
+    try {
+      await updateBatchStatus(batch.id, nextStatus);
+      toast.success(`Batch "${batch.name}" set to ${nextStatus}.`);
+      if (onBatchCreated) onBatchCreated();
+    } catch (err) {
+      toast.error(err.message || "Failed to update batch status");
+    } finally {
+      setCompletingBatchId(null);
+    }
+  };
 
   const handleOpenCreateModal = (courseName = "") => {
     setSelectedCourseForNew(courseName);
@@ -79,15 +124,35 @@ export function CourseBatchesSection({
                     </h3>
                   </div>
 
-                  <span
-                    className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize ${
-                      batch.status === "active"
-                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
-                        : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
-                    }`}
-                  >
-                    {batch.status}
-                  </span>
+                  {canEdit ? (
+                    <select
+                      value={batch.status}
+                      disabled={completingBatchId === batch.id}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => handleStatusChange(batch, e.target.value)}
+                      className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize border border-transparent outline-none cursor-pointer ${
+                        batch.status === "active"
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
+                          : batch.status === "completed"
+                            ? "bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-400"
+                            : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
+                      }`}
+                    >
+                      <option value="active">Active</option>
+                      <option value="upcoming">Upcoming</option>
+                      <option value="completed">Completed</option>
+                    </select>
+                  ) : (
+                    <span
+                      className={`shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize ${
+                        batch.status === "active"
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400"
+                          : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400"
+                      }`}
+                    >
+                      {batch.status}
+                    </span>
+                  )}
                 </div>
 
                 {batch.description && (
@@ -104,16 +169,38 @@ export function CourseBatchesSection({
                     </span>
                   </div>
 
-                  <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-medium transition-colors ${
-                      isSelected
-                        ? "text-primary font-bold"
-                        : "text-muted-foreground group-hover:text-foreground"
-                    }`}
-                  >
-                    <Filter className="w-3 h-3" />
-                    {isSelected ? "Filtering Active" : "Filter List"}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {canEdit && batch.status === "active" && count > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setConfirmBatch({ batch, unpaidStudents: null });
+                        }}
+                        disabled={completingBatchId === batch.id}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 border border-emerald-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                        title="Mark batch & active students completed"
+                      >
+                        {completingBatchId === batch.id ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="w-3 h-3" />
+                        )}
+                        Complete
+                      </button>
+                    )}
+
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-medium transition-colors ${
+                        isSelected
+                          ? "text-primary font-bold"
+                          : "text-muted-foreground group-hover:text-foreground"
+                      }`}
+                    >
+                      <Filter className="w-3 h-3" />
+                      {isSelected ? "Filtering Active" : "Filter List"}
+                    </span>
+                  </div>
                 </div>
               </div>
             );
@@ -129,6 +216,37 @@ export function CourseBatchesSection({
         }}
         initialCourse={selectedCourseForNew}
       />
+
+      {confirmBatch && (
+        <ConfirmDialog
+          title={
+            confirmBatch.unpaidStudents?.length
+              ? "Pending Fees Warning"
+              : "Complete Batch"
+          }
+          message={
+            confirmBatch.unpaidStudents?.length
+              ? `${confirmBatch.unpaidStudents.length} active student(s) in "${confirmBatch.batch.name}" still have unpaid fees (${confirmBatch.unpaidStudents
+                  .slice(0, 5)
+                  .map((s) => `${s.name}: ₹${s.balance.toLocaleString()}`)
+                  .join(", ")}${confirmBatch.unpaidStudents.length > 5 ? ", ..." : ""}). Complete batch anyway?`
+              : `Mark batch "${confirmBatch.batch.name}" and all its active students as completed?`
+          }
+          confirmLabel={
+            confirmBatch.unpaidStudents?.length
+              ? "Complete Anyway"
+              : "Complete Batch"
+          }
+          variant={confirmBatch.unpaidStudents?.length ? "danger" : "default"}
+          onConfirm={() =>
+            handleCompleteBatch(
+              confirmBatch.batch,
+              Boolean(confirmBatch.unpaidStudents?.length),
+            )
+          }
+          onCancel={() => setConfirmBatch(null)}
+        />
+      )}
     </div>
   );
 }

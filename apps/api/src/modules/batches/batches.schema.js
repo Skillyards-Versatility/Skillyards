@@ -19,3 +19,9 @@ export const createBatchSchema = z.object({
 export function validateCreateBatch(data) {
   return createBatchSchema.safeParse(data);
 }
+
+export const updateBatchSchema = createBatchSchema.partial();
+
+export function validateUpdateBatch(data) {
+  return updateBatchSchema.safeParse(data);
+}
