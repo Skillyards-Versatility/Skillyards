@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Mail,
   MailWarning,
+  Snowflake,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -103,6 +104,14 @@ const FEATURE_FLAGS = [
     description: "Manage roles and access for the administrative team.",
     icon: ShieldCheck,
   },
+  {
+    id: "winter_theme",
+    title: "Website Winter Theme",
+    description:
+      "Enable festive snowfall and frosty winter colors on skillyards.in.",
+    icon: Snowflake,
+    defaultEnabled: false,
+  },
 ];
 
 export function SettingsClient({ initialSettings }) {
@@ -170,8 +179,10 @@ export function SettingsClient({ initialSettings }) {
         <div className="divide-y divide-gray-100 dark:divide-gray-800/50">
           {FEATURE_FLAGS.map((flag) => {
             const Icon = flag.icon;
-            // Default to true if not set
-            const isEnabled = settings[flag.id] !== false;
+            const isEnabled =
+              flag.defaultEnabled === false
+                ? settings[flag.id] === true
+                : settings[flag.id] !== false;
             const isUpdating = updating === flag.id;
 
             return (
