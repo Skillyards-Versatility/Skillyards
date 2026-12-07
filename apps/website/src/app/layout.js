@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/app/context/ThemeContext";
 import ReCaptchaProvider from "@/components/providers/ReCaptchaProvider";
 import GtmProvider from "@/components/providers/GtmProvider";
 import BackToTop from "@/components/BackToTop";
+import WinterTheme from "@/components/WinterTheme";
 import JsonLd from "@/components/JsonLd";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -63,6 +64,7 @@ export default function RootLayout({ children }) {
         </noscript>
         <GtmProvider gtmId={process.env.NEXT_PUBLIC_GOOGLE_TAG_MANAGER} />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          <WinterTheme />
           <ReCaptchaProvider>
             <div className="min-h-screen bg-background">
               <Header />
