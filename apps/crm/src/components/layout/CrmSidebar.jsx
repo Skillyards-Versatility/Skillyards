@@ -204,22 +204,28 @@ const SECTION_DETAILS = {
 export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, crmRoles } = useAuth();
+  const { user, crmRoles, permissions } = useAuth();
 
   const [activeSection, setActiveSection] = useState("/");
   const [isOpen, setIsOpen] = useState(true);
   const [selectedSubHref, setSelectedSubHref] = useState("");
 
+  const visibleNavItems = NAV_ITEMS.filter((item) =>
+    permissions?.canAccessRoute ? permissions.canAccessRoute(item.href) : true
+  );
+
   const audioRef = useRef(null);
   const lastSoundPlayedRef = useRef(0);
 
-  // Sync active section and sub-item with current URL
+  // Sync active section and sub-item with current URL & active role permissions
   useEffect(() => {
-    const matching = NAV_ITEMS.find((item) =>
+    const matching = visibleNavItems.find((item) =>
       item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
     );
     if (matching) {
       setActiveSection(matching.href);
+    } else {
+      setActiveSection("/");
     }
     if (typeof window !== "undefined") {
       const full = window.location.pathname + window.location.search;
@@ -229,7 +235,7 @@ export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
     if (isMobileOpen && onMobileClose) {
       onMobileClose();
     }
-  }, [pathname]);
+  }, [pathname, permissions?.personaKey]);
 
   const playClickSound = () => {
     try {
@@ -260,13 +266,20 @@ export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
     }
   };
 
-  const currentSectionData =
+  const rawSectionData =
     SECTION_DETAILS[activeSection] ||
     SECTION_DETAILS["/"] || {
       title: "Explorer",
       category: "Operations",
       items: [],
     };
+
+  const currentSectionData = {
+    ...rawSectionData,
+    items: (rawSectionData.items || []).filter((sub) =>
+      permissions?.canAccessRoute ? permissions.canAccessRoute(sub.href) : true
+    ),
+  };
 
   const renderSidebarContent = (isMobile = false) => (
     <div className="flex shrink-0 h-full select-none">
@@ -289,7 +302,7 @@ export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
             </button>
           )}
 
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isSelected = activeSection === item.href;
 
@@ -453,7 +466,9 @@ export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
 
         {/* Panel Footer */}
         <div className="p-3 border-t border-[rgba(71,86,87,0.12)] bg-[#F5EEDB]/50 flex items-center justify-between text-[11px] text-[#5A6E71] shrink-0 min-w-[240px]">
-          <span className="truncate font-medium">Skillyards CRM</span>
+          <span className="truncate font-medium">
+            {permissions?.persona?.shortLabel || "Skillyards CRM"} ({visibleNavItems.length}/{NAV_ITEMS.length})
+          </span>
           <span className="flex items-center gap-1.5 text-emerald-600 font-semibold text-[10.5px]">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             Live

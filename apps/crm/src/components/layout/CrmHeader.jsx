@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTelephony } from "@/context/TelephonyContext";
+import { CRM_PERSONAS } from "@/lib/permissions";
 
 const DEMO_NOTIFICATIONS = [
   {
@@ -69,30 +70,9 @@ const DEMO_NOTIFICATIONS = [
   },
 ];
 
-const ROLES_LIST = [
-  {
-    role: "ADMIN",
-    label: "Sales Manager / Admin",
-    crmRoles: ["crm_admin", "sales_manager"],
-    description: "Full team access, EOD amendments, queue routing",
-  },
-  {
-    role: "STAFF",
-    label: "Senior Counsellor",
-    crmRoles: ["counsellor"],
-    description: "Counselling bookings, enrollments & target relief",
-  },
-  {
-    role: "STAFF",
-    label: "Telecaller Rep",
-    crmRoles: ["telecaller"],
-    description: "Lead intake, call dials, callback queue",
-  },
-];
-
 export function CrmHeader({ onNewLeadClick, onMenuToggle, isMobileSidebarOpen }) {
   const router = useRouter();
-  const { user, crmRoles, setUser, setCrmRoles } = useAuth();
+  const { permissions, isPersonaPreview, switchPersona } = useAuth();
   const { setIsSoftphoneOpen, isSoftphoneOpen, callState } = useTelephony();
   const isCallActive = ["DIALING", "RINGING", "CONNECTED", "ENDED"].includes(callState);
   const [searchQuery, setSearchQuery] = useState("");
@@ -100,13 +80,14 @@ export function CrmHeader({ onNewLeadClick, onMenuToggle, isMobileSidebarOpen })
   const [showRoleSwitcher, setShowRoleSwitcher] = useState(false);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS);
+  const [personaToast, setPersonaToast] = useState(null);
 
   const searchInputRef = useRef(null);
   const notifRef = useRef(null);
   const roleRef = useRef(null);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
-  const primaryRole = crmRoles?.[0] || user?.role || "Staff";
+  const activePersona = permissions?.persona || CRM_PERSONAS[0];
 
   // Global hotkey '/' to focus search input
   useEffect(() => {
@@ -146,17 +127,10 @@ export function CrmHeader({ onNewLeadClick, onMenuToggle, isMobileSidebarOpen })
   };
 
   const handleSelectRole = (r) => {
-    if (setUser) {
-      setUser((prev) => ({
-        ...prev,
-        role: r.role,
-        roleTitle: r.label,
-      }));
-    }
-    if (setCrmRoles) {
-      setCrmRoles(r.crmRoles);
-    }
+    switchPersona(r.key);
     setShowRoleSwitcher(false);
+    setPersonaToast(`Switched to ${r.label} (${r.allowedRoutes.length} modules unlocked)`);
+    setTimeout(() => setPersonaToast(null), 3200);
   };
 
   const handleMarkAllRead = () => {
@@ -164,7 +138,7 @@ export function CrmHeader({ onNewLeadClick, onMenuToggle, isMobileSidebarOpen })
   };
 
   return (
-    <header className="h-16 px-3 sm:px-6 bg-gradient-to-r from-[#FFFDF9] via-[#F6ECE0] to-[#EFE0CC] border-b border-[#D97706]/30 flex items-center justify-between sticky top-0 z-40 shadow-[0_4px_20px_-3px_rgba(217,119,6,0.12)] w-full backdrop-blur-md">
+    <header className="h-16 px-3 sm:px-6 bg-gradient-to-r from-[#EFE0CC] via-[#F6ECE0] to-[#FFFDF9] border-b border-[#D97706]/30 flex items-center justify-between sticky top-0 z-40 shadow-[0_4px_20px_-3px_rgba(217,119,6,0.12)] w-full backdrop-blur-md">
       {/* Left: Mobile Drawer Hamburger + Skillyards Logo + Search */}
       <div className="flex items-center gap-2 sm:gap-6 min-w-0">
         {/* Mobile Hamburger Drawer Button */}
@@ -258,54 +232,66 @@ export function CrmHeader({ onNewLeadClick, onMenuToggle, isMobileSidebarOpen })
         <div className="relative" ref={roleRef}>
           <button
             type="button"
-            onClick={() => setShowRoleSwitcher((prev) => !prev)}
-            className="p-1.5 sm:px-2.5 sm:py-1 rounded-full bg-gradient-to-b from-white to-[#FAF4EB] hover:from-white hover:to-[#F5EADB] border border-[#D97706]/30 text-[11px] font-semibold text-[#92400E] hover:text-[#78350F] flex items-center gap-1 shadow-xs transition-all cursor-pointer"
-            title={`Persona: ${primaryRole.replace(/_/g, " ")} (Click to switch)`}
+            onClick={() => {
+              setShowNotifications(false);
+              setShowRoleSwitcher((prev) => !prev);
+            }}
+            aria-expanded={showRoleSwitcher}
+            aria-haspopup="menu"
+            className={`px-2 py-1.5 sm:px-2.5 sm:py-1 rounded-full border text-[11px] font-semibold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer ${
+              isPersonaPreview
+                ? "bg-[#0c1316] text-white border-[#D97706] ring-2 ring-[#D97706]/25"
+                : "bg-gradient-to-b from-white to-[#FAF4EB] hover:from-white hover:to-[#F5EADB] border-[#D97706]/30 text-[#92400E] hover:text-[#78350F]"
+            }`}
+            title={`Persona: ${activePersona.label} (Click to switch)`}
           >
-            <ShieldCheck className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
-            <span className="hidden sm:inline capitalize truncate">{primaryRole.replace(/_/g, " ")}</span>
-            <ChevronDown className="w-3 h-3 text-[#D97706]/70 shrink-0 hidden sm:inline" />
+            <ShieldCheck className={`w-3.5 h-3.5 shrink-0 ${isPersonaPreview ? "text-[#F59E0B]" : "text-[#D97706]"}`} />
+            <span className="truncate max-w-[90px] sm:max-w-none">{activePersona.shortLabel}</span>
+            <ChevronDown className={`w-3 h-3 shrink-0 transition-transform ${showRoleSwitcher ? "rotate-180" : ""} ${isPersonaPreview ? "text-[#F59E0B]" : "text-[#D97706]/70"}`} />
           </button>
 
           {showRoleSwitcher && (
-            <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-72 max-w-sm bg-gradient-to-b from-white via-[#FAF6EE] to-[#F5EBDE] border border-[#D97706]/30 rounded-2xl shadow-2xl p-2.5 z-50 animate-in fade-in zoom-in-95 duration-150 text-left">
-              <div className="px-2.5 py-1.5 border-b border-[rgba(71,86,87,0.12)] mb-1 flex items-center justify-between">
+            <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-80 max-w-sm bg-gradient-to-b from-white via-[#FAF6EE] to-[#F5EBDE] border border-[#D97706]/35 rounded-2xl shadow-2xl p-2.5 z-[60] animate-in fade-in zoom-in-95 duration-150 text-left">
+              <div className="px-2.5 py-1.5 border-b border-[rgba(71,86,87,0.12)] mb-1.5 flex items-center justify-between">
                 <div>
                   <p className="text-xs font-bold text-[#1C2527]">Switch CRM Persona</p>
                   <p className="text-[10px] text-[#5A6E71]">Preview role permissions instantly</p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setShowRoleSwitcher(false)}
-                  className="p-1 rounded text-[#7e939a] hover:text-[#1C2527]"
+                  className="p-1 rounded text-[#7e939a] hover:text-[#1C2527] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
 
               <div className="space-y-1">
-                {ROLES_LIST.map((r, i) => {
-                  const isActive =
-                    (crmRoles?.includes(r.crmRoles[0]) || user?.role === r.role) &&
-                    (r.crmRoles[0] === "crm_admin" ? crmRoles?.includes("crm_admin") : crmRoles?.[0] === r.crmRoles[0]);
+                {CRM_PERSONAS.map((r) => {
+                  const isActive = activePersona.key === r.key;
 
                   return (
                     <button
-                      key={i}
+                      key={r.key}
                       type="button"
                       onClick={() => handleSelectRole(r)}
-                      className={`w-full p-2.5 rounded-xl text-left transition-all flex items-start justify-between gap-2 cursor-pointer ${isActive
-                        ? "bg-white border border-[#D97706]/40 shadow-xs"
-                        : "hover:bg-white/60 border border-transparent"
-                        }`}
+                      className={`w-full p-2.5 rounded-xl text-left transition-all flex items-start justify-between gap-2 cursor-pointer ${
+                        isActive
+                          ? "bg-white border border-[#D97706]/45 shadow-xs ring-1 ring-[#D97706]/20"
+                          : "hover:bg-white/70 border border-transparent"
+                      }`}
                     >
                       <div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-xs font-bold text-[#1C2527]">{r.label}</span>
                           {isActive && (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-[#2E7559]/15 text-[#2E7559] font-bold">
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#2E7559]/15 text-[#2E7559] font-bold">
                               Active
                             </span>
                           )}
+                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#FAF6EE] border border-[rgba(71,86,87,0.14)] text-[#5A6E71] font-mono">
+                            {r.allowedRoutes.length} modules
+                          </span>
                         </div>
                         <p className="text-[10.5px] text-[#5A6E71] mt-0.5 leading-snug">{r.description}</p>
                       </div>
@@ -314,6 +300,13 @@ export function CrmHeader({ onNewLeadClick, onMenuToggle, isMobileSidebarOpen })
                   );
                 })}
               </div>
+            </div>
+          )}
+
+          {personaToast && (
+            <div className="fixed top-18 right-4 sm:right-6 z-[70] px-3.5 py-2 rounded-xl bg-[#0c1316] text-white border border-[#D97706]/45 shadow-xl text-xs font-semibold flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
+              <ShieldCheck className="w-4 h-4 text-[#F59E0B] shrink-0" />
+              <span>{personaToast}</span>
             </div>
           )}
         </div>
@@ -404,13 +397,12 @@ export function CrmHeader({ onNewLeadClick, onMenuToggle, isMobileSidebarOpen })
           type="button"
           onClick={() => setIsSoftphoneOpen((prev) => !prev)}
           aria-label="Toggle Softphone Dialer"
-          className={`p-2 relative rounded-xl transition-all cursor-pointer active:scale-95 ${
-            isCallActive
-              ? "bg-rose-500 text-white animate-pulse shadow-md shadow-rose-500/30"
-              : isSoftphoneOpen
+          className={`p-2 relative rounded-xl transition-all cursor-pointer active:scale-95 ${isCallActive
+            ? "bg-rose-500 text-white animate-pulse shadow-md shadow-rose-500/30"
+            : isSoftphoneOpen
               ? "bg-[#D97706] text-white shadow-xs"
               : "text-[#D97706] hover:text-[#B45309] hover:bg-white/80"
-          }`}
+            }`}
           title="Toggle WebRTC Softphone (Hotkey: D)"
         >
           <PhoneCall className="w-4 h-4" />

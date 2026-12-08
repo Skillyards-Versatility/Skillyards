@@ -23,10 +23,12 @@ import {
   HelpCircle,
   TrendingUp,
   Download,
+  Upload,
 } from "lucide-react";
 import { crmApi } from "@/lib/api";
 import { getStatusBadgeClass, formatStatusLabel } from "@/lib/status";
 import { useAuth } from "@/context/AuthContext";
+import CsvImportModal from "@/components/common/CsvImportModal";
 
 const FALLBACK_COUNSELLING_SESSIONS = [
   {
@@ -152,6 +154,7 @@ export default function CounsellingPage() {
   });
 
   const [submitting, setSubmitting] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   // Load staff list
   useEffect(() => {
@@ -224,8 +227,29 @@ export default function CounsellingPage() {
       console.warn("Could not reach backend API for counselling sessions:", err.message);
       setIsOffline(true);
       setError(null);
-      setSessions(FALLBACK_COUNSELLING_SESSIONS);
-      setSummary(FALLBACK_COUNSELLING_SUMMARY);
+      let customSessions = [];
+      try {
+        customSessions = JSON.parse(localStorage.getItem("skillyards_custom_counselling_sessions") || "[]");
+      } catch (_) {}
+      const customIds = new Set(customSessions.map((s) => s.id));
+      let merged = [...customSessions, ...FALLBACK_COUNSELLING_SESSIONS.filter((d) => !customIds.has(d.id))];
+      if (search) {
+        const q = search.toLowerCase();
+        merged = merged.filter(
+          (s) =>
+            s.studentName?.toLowerCase().includes(q) ||
+            s.phone?.toLowerCase().includes(q) ||
+            s.courseInterest?.toLowerCase().includes(q)
+        );
+      }
+      setSessions(merged);
+      setSummary({
+        ...FALLBACK_COUNSELLING_SUMMARY,
+        total: merged.length,
+        scheduled: merged.filter((s) => s.outcome === "session_booked").length,
+        completed: merged.filter((s) => s.outcome === "completed").length,
+        enrolled: merged.filter((s) => s.outcome === "enrolled").length,
+      });
     } finally {
       setLoading(false);
     }
@@ -470,6 +494,15 @@ export default function CounsellingPage() {
               </button>
             </div>
           )}
+
+          <button
+            onClick={() => setIsImportModalOpen(true)}
+            className="crm-btn-secondary shadow-xs !py-1.5 !px-3 text-xs"
+            title="Import counselling sessions from CSV"
+          >
+            <Upload className="w-3.5 h-3.5 text-[#2E7559]" />
+            <span>Import CSV</span>
+          </button>
 
           <button
             onClick={handleExportCSV}
@@ -1401,6 +1434,87 @@ export default function CounsellingPage() {
           </div>
         </div>
       )}
+      {/* Bulk CSV Counselling Import Modal */}
+      <CsvImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        title="Import Counselling Sessions via CSV"
+        subtitle="Schedule or backfill counselling sessions in bulk using a CSV spreadsheet"
+        sampleFilename="skillyards_counselling_sample.csv"
+        existingPhones={sessions.map((s) => s.phone).filter(Boolean)}
+        fields={[
+          { key: "studentName", label: "Student Name", required: true, aliases: ["name", "fullname", "student"] },
+          { key: "phone", label: "Phone", required: true, aliases: ["mobile", "contact", "phonenumber"] },
+          { key: "courseInterest", label: "Course Interest", required: false, aliases: ["course", "program"], defaultValue: "Full Stack Web Development" },
+          { key: "sessionDate", label: "Session Date", required: false, aliases: ["date", "scheduledate"], defaultValue: new Date().toISOString().split("T")[0] },
+          { key: "counselorName", label: "Counselor", required: false, aliases: ["counsellor", "mentor", "assignedto"], defaultValue: "Priya Sharma" },
+          { key: "source", label: "Source", required: false, aliases: ["channel", "origin"], defaultValue: "walk_in" },
+          { key: "outcome", label: "Outcome", required: false, aliases: ["status", "stage"], defaultValue: "session_booked" },
+        ]}
+        sampleRows={[
+          ["Siddharth Rao", "+91 98333 11223", "Full Stack Web Development", new Date().toISOString().split("T")[0], "Priya Sharma", "walk_in", "session_booked"],
+          ["Pooja Nair", "+91 98444 22334", "Data Science & AI", new Date().toISOString().split("T")[0], "Vikram Malhotra", "web_form", "completed"],
+        ]}
+        onImport={async ({ rows }) => {
+          const now = Date.now();
+          let apiSaved = 0;
+          const offlineSessions = [];
+
+          for (let i = 0; i < rows.length; i++) {
+            const r = rows[i];
+            const payload = {
+              studentName: r.studentName,
+              phone: r.phone,
+              courseInterest: r.courseInterest || "Full Stack Web Development",
+              sessionDate: r.sessionDate || new Date().toISOString().split("T")[0],
+              counselorName: r.counselorName || user?.name || "Priya Sharma",
+              bookedByName: user?.name || "CSV Import",
+              source: r.source || "walk_in",
+              outcome: r.outcome || "session_booked",
+              notes: "Imported via CSV bulk upload",
+            };
+
+            try {
+              await crmApi.createCounselling(payload);
+              apiSaved++;
+            } catch (_) {
+              offlineSessions.push({
+                id: `couns-csv-${now}-${i}`,
+                ...payload,
+                ageOrClass: "CSV Imported",
+                createdAt: new Date(now - i * 1000).toISOString(),
+              });
+            }
+          }
+
+          if (offlineSessions.length > 0) {
+            try {
+              const existing = JSON.parse(localStorage.getItem("skillyards_custom_counselling_sessions") || "[]");
+              localStorage.setItem(
+                "skillyards_custom_counselling_sessions",
+                JSON.stringify([...offlineSessions, ...(Array.isArray(existing) ? existing : [])])
+              );
+            } catch (e) {
+              console.warn("Failed saving counselling CSV locally:", e);
+            }
+          }
+
+          await fetchSessions();
+          return {
+            importedCount: apiSaved + offlineSessions.length,
+            skippedCount: 0,
+            failedCount: 0,
+            modeLabel:
+              apiSaved > 0
+                ? "Synced Sessions to Live Server"
+                : "Saved Locally (Offline Mode)",
+            note:
+              offlineSessions.length > 0 && apiSaved === 0
+                ? "Backend API offline — sessions stored locally"
+                : "",
+          };
+        }}
+      />
     </div>
   );
 }
