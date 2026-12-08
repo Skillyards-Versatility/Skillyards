@@ -210,18 +210,38 @@ function ResultContent() {
           )}
 
           {/* Next Steps */}
-          <div className="w-full flex items-start gap-4 text-left bg-primary/5 border border-primary/10 rounded-xl p-4 mb-8">
-            <Mail className="text-primary shrink-0 mt-0.5" size={20} />
-            <div>
-              <p className="text-sm font-semibold text-foreground">
-                Certificate on its way!
-              </p>
-              <p className="text-xs text-muted-foreground leading-relaxed mt-1">
-                We are generating your free detailed report and official
-                SkillYards certificate. Check your email inbox shortly.
-              </p>
+          {scoreData.percentage >= 80 ? (
+            <div className="w-full flex items-start gap-4 text-left bg-primary/5 border border-primary/10 rounded-xl p-4 mb-8">
+              <Mail className="text-primary shrink-0 mt-0.5" size={20} />
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  Certificate on its way!
+                </p>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-1">
+                  We are generating your free detailed report and official
+                  SkillYards certificate. Check your email inbox shortly.
+                </p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="w-full flex items-start gap-4 text-left bg-amber-500/10 border border-amber-500/20 rounded-xl p-4 mb-8">
+              <Mail
+                className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"
+                size={20}
+              />
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  Sorry, you scored {scoreData.percentage}% — not eligible for a
+                  certificate yet
+                </p>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-1">
+                  Score <strong>80% or above</strong> to unlock and receive your
+                  free official SkillYards certificate. Review your answers
+                  above and try again!
+                </p>
+              </div>
+            </div>
+          )}
 
           <Link
             href="/"

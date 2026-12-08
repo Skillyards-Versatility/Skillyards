@@ -65,11 +65,11 @@ export default function CertificateSection() {
             Your Reward
           </p>
           <h2 className="font-serif text-3xl sm:text-4xl font-extrabold text-foreground mb-3">
-            You Always Leave With a Certificate
+            Score 80%+ &amp; Get a Free Certificate
           </h2>
           <p className="text-sm text-muted-foreground max-w-md mx-auto">
-            Regardless of your score, you receive a certificate. The level
-            reflects your current skill — not a pass or fail.
+            Score 80% or above in the 10-minute skill assessment to unlock and
+            receive your official SkillYards certificate by email.
           </p>
         </div>
 

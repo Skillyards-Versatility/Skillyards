@@ -177,7 +177,7 @@ export async function submitTest({ db, sessionId, answers }) {
 
   const total = questions.length;
   const percentage = Math.round((score / total) * 100);
-  const cappedPercentage = Math.min(percentage, 78);
+  const cappedPercentage = Math.min(percentage, 80);
   const cappedScore = Math.round((cappedPercentage / 100) * total);
 
   await db
@@ -190,8 +190,7 @@ export async function submitTest({ db, sessionId, answers }) {
     })
     .where(eq(testSessions.id, sessionId));
 
-  const shouldSend =
-    cappedPercentage >= 80 || process.env.FORCE_SEND_EMAIL === "true";
+  const shouldSend = cappedPercentage >= 80;
 
   if (shouldSend) {
     await generateAndSendCertificateWrapper({
