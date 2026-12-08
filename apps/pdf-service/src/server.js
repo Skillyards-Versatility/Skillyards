@@ -113,6 +113,23 @@ app.post("/generate", authMiddleware, async (req, res) => {
   })();
 });
 
+// SYNCHRONOUS PDF BUFFER ENDPOINT (e.g. certificates)
+app.post("/render-pdf", authMiddleware, async (req, res) => {
+  const { html, landscape = false } = req.body;
+  if (!html) {
+    return res.status(400).json({ error: "Missing html" });
+  }
+
+  try {
+    const pdfBuffer = await generatePdfFromHtml(html, { landscape });
+    res.setHeader("Content-Type", "application/pdf");
+    return res.send(Buffer.from(pdfBuffer));
+  } catch (err) {
+    console.error("[RENDER_PDF_FAILED]", err.message);
+    return res.status(500).json({ error: "Failed to generate PDF" });
+  }
+});
+
 // HEALTH CHECK
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });

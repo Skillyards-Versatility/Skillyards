@@ -1,5 +1,6 @@
 import { db, testLeads } from "@repo/db";
 import { eq } from "drizzle-orm";
+import { uuidSchema } from "@/modules/test/test.schema";
 import { createProtectedRoute } from "@/lib/middleware";
 import { publicAllow } from "@/lib/permissions";
 
@@ -17,14 +18,15 @@ async function getHandler(req, { ctx }) {
   const { searchParams } = new URL(req.url);
   const leadId = searchParams.get("leadId");
 
-  if (!leadId) {
-    return Response.json({ error: "Missing leadId" }, { status: 400 });
+  const parsedId = uuidSchema.safeParse(leadId);
+  if (!parsedId.success) {
+    return Response.json({ error: "Invalid leadId" }, { status: 400 });
   }
 
   const result = await db
-    .select()
+    .select({ id: testLeads.id, name: testLeads.name })
     .from(testLeads)
-    .where(eq(testLeads.id, leadId))
+    .where(eq(testLeads.id, parsedId.data))
     .limit(1);
 
   if (!result.length) {

@@ -1,4 +1,40 @@
-const LOGO_URL = "https://www.skillyards.in/images/logo-dark.png";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+function escapeHtml(val) {
+  return String(val ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const LOGO_URL = "https://www.skillyards.in/images/logo.png";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const STAMP_PATH = path.resolve(
+  __dirname,
+  "../payments/assets/stamp.png",
+);
+const LOGO_PATH = path.resolve(
+  __dirname,
+  "../payments/assets/logo.png",
+);
+
+let stampBase64 = "";
+let logoBase64 = "";
+try {
+  if (fs.existsSync(STAMP_PATH)) {
+    stampBase64 = `data:image/png;base64,${fs.readFileSync(STAMP_PATH).toString("base64")}`;
+  }
+  if (fs.existsSync(LOGO_PATH)) {
+    logoBase64 = `data:image/png;base64,${fs.readFileSync(LOGO_PATH).toString("base64")}`;
+  }
+} catch (err) {
+  console.warn("Certificate asset load warning:", err.message);
+}
 
 /**
  * Generates a premium HTML certificate for the SkillYards Skill Test.
@@ -22,10 +58,14 @@ export function certificateTemplate({
   date,
   certificateId,
 }) {
+  const safeName = escapeHtml(name);
+  const safeDate = escapeHtml(date);
+  const safeCertId = escapeHtml(certificateId);
+
   const topicBadges = topics
     .map(
       (t) =>
-        `<span style="display:inline-block;padding:4px 14px;margin:3px 4px;background:#EDE9FF;color:#1B2A8A;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:0.5px;border:1px solid #C8BFF5;">${t}</span>`,
+        `<span style="display:inline-block;padding:4px 14px;margin:3px 4px;background:#EDE9FF;color:#1B2A8A;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:0.5px;border:1px solid #C8BFF5;">${escapeHtml(t)}</span>`,
     )
     .join("");
 
@@ -43,7 +83,7 @@ export function certificateTemplate({
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=842, initial-scale=1.0" />
-  <title>SkillYards Certificate – ${name}</title>
+  <title>SkillYards Certificate – ${safeName}</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
   <style>
     /* ── Print / PDF page control ── */
@@ -238,7 +278,18 @@ export function certificateTemplate({
       padding-top: 6px;
     }
     .footer-col {
+      position: relative;
       text-align: center;
+    }
+    .cert-stamp {
+      position: absolute;
+      bottom: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 105px;
+      opacity: 0.85;
+      pointer-events: none;
+      z-index: 3;
     }
     .footer-line {
       width: 120px;
@@ -312,7 +363,7 @@ export function certificateTemplate({
   <!-- Main content -->
   <div class="content">
     <div class="logo-bar">
-      <img src="${LOGO_URL}" alt="SkillYards" />
+      <img src="${logoBase64 || LOGO_URL}" alt="SkillYards" />
     </div>
     <p class="subtitle">LEARN.GROW.ACHIEVE</p>
 
@@ -320,7 +371,7 @@ export function certificateTemplate({
     <div class="divider"></div>
 
     <p class="awarded-to">This is proudly awarded to</p>
-    <h2 class="student-name">${name}</h2>
+    <h2 class="student-name">${safeName}</h2>
 
     <p class="description">
       For successfully completing the <strong>10-Minute Skill Assessment</strong>
@@ -348,11 +399,12 @@ export function certificateTemplate({
 
     <div class="footer">
       <div class="footer-col">
-        <div class="footer-value">${date}</div>
+        <div class="footer-value">${safeDate}</div>
         <div class="footer-line"></div>
         <div class="footer-label">Date of Completion</div>
       </div>
       <div class="footer-col">
+        ${stampBase64 ? `<img src="${stampBase64}" class="cert-stamp" alt="Company Stamp" />` : ""}
         <div class="footer-value">SkillYards Versatilitty</div>
         <div class="footer-line"></div>
         <div class="footer-label">Issued By</div>
@@ -360,7 +412,7 @@ export function certificateTemplate({
     </div>
   </div>
 
-  <div class="cert-id">Certificate ID: ${certificateId}</div>
+  <div class="cert-id">Certificate ID: ${safeCertId}</div>
 
 </body>
 </html>`;
@@ -370,6 +422,7 @@ export function certificateTemplate({
  * Email template wrapping the certificate delivery.
  */
 export function certificateEmailTemplate({ name, percentage, score, total }) {
+  const safeName = escapeHtml(name);
   const year = new Date().getFullYear();
 
   return `
@@ -377,7 +430,7 @@ export function certificateEmailTemplate({ name, percentage, score, total }) {
     <div style="max-width:560px;margin:auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;">
 
       <div style="background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);padding:32px 24px;text-align:center;">
-        <h1 style="color:#ffffff;font-size:22px;margin:0 0 6px;font-weight:700;">🏆 Congratulations, ${name}!</h1>
+        <h1 style="color:#ffffff;font-size:22px;margin:0 0 6px;font-weight:700;">🏆 Congratulations, ${safeName}!</h1>
         <p style="color:#94a3b8;font-size:13px;margin:0;">You've earned your SkillYards Certificate</p>
       </div>
 

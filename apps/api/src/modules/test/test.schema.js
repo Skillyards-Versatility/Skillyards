@@ -43,3 +43,25 @@ export const registerTestSchema = z
       });
     }
   });
+
+export const uuidSchema = z.string().uuid("Invalid ID format");
+
+export const startTestSchema = z.object({
+  leadId: uuidSchema,
+  topics: z
+    .array(z.string().trim().min(1).max(50))
+    .min(1, "Select at least one topic")
+    .max(10, "Too many topics"),
+});
+
+export const submitTestSchema = z.object({
+  sessionId: uuidSchema,
+  answers: z
+    .array(
+      z.object({
+        questionId: z.string().min(1).max(100),
+        selectedOptionId: z.string().max(500).nullable().optional(),
+      }),
+    )
+    .max(100, "Too many answers"),
+});
