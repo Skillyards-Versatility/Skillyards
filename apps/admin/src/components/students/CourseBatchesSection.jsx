@@ -10,6 +10,7 @@ import { CreateBatchModal } from "./CreateBatchModal";
 
 export function CourseBatchesSection({
   batches = [],
+  courses = [],
   activeBatchId,
   onSelectBatch,
   onBatchCreated,
@@ -215,6 +216,7 @@ export function CourseBatchesSection({
           if (onBatchCreated) onBatchCreated();
         }}
         initialCourse={selectedCourseForNew}
+        courses={courses}
       />
 
       {confirmBatch && (

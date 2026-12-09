@@ -16,6 +16,7 @@ export * from "./breaks.js";
 export * from "./eodWarnings.js";
 export * from "./leaves.js";
 export * from "./batches.js";
+export * from "./courses.js";
 export * from "./counsellingSessions.js";
 export * from "./chat.js";
 export * from "./settings.js";
