@@ -35,7 +35,7 @@ getBrowser().catch((err) =>
   console.error("FAILED TO PRE-LAUNCH BROWSER:", err),
 );
 
-export async function generatePdfFromHtml(html) {
+export async function generatePdfFromHtml(html, options = {}) {
   const browser = await getBrowser();
   const page = await browser.newPage();
 
@@ -47,6 +47,7 @@ export async function generatePdfFromHtml(html) {
 
     const pdfBuffer = await page.pdf({
       format: "A4",
+      landscape: Boolean(options.landscape),
       printBackground: true,
       displayHeaderFooter: false,
       margin: { top: "0px", right: "0px", bottom: "0px", left: "0px" },

@@ -1,4 +1,6 @@
 import { db } from "@repo/db";
+import { startTestSchema } from "@/modules/test/test.schema";
+import { getLeadById } from "@/modules/test/test.repository";
 import { startTest } from "@/modules/test/test.service";
 import { createProtectedRoute } from "@/lib/middleware";
 import { publicAllow } from "@/lib/permissions";
@@ -16,10 +18,16 @@ const TEST_START_RATE_LIMIT = {
  */
 async function postHandler(req, { ctx }) {
   const body = await req.json();
-  const { leadId, topics } = body;
+  const parsed = startTestSchema.safeParse(body);
 
-  if (!leadId || !Array.isArray(topics)) {
+  if (!parsed.success) {
     return Response.json({ error: "Invalid payload" }, { status: 400 });
+  }
+
+  const { leadId, topics } = parsed.data;
+  const lead = await getLeadById(db, leadId);
+  if (!lead) {
+    return Response.json({ error: "Invalid lead" }, { status: 404 });
   }
 
   const result = await startTest({ db, leadId, topics });

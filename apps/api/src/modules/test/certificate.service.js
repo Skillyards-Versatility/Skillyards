@@ -3,12 +3,11 @@ import {
   certificateTemplate,
   certificateEmailTemplate,
 } from "./certificate.template";
-import { callPdfShift } from "@/integrations/pdf/pdfshift.client";
 
 /**
  * Full certificate pipeline:
  * 1. Render HTML certificate
- * 2. Convert to PDF via PDFShift
+ * 2. Convert to PDF via internal Puppeteer pdf-service
  * 3. Send via Resend with PDF attachment
  */
 export async function generateAndSendCertificate(data) {
@@ -26,15 +25,30 @@ export async function generateAndSendCertificate(data) {
       }),
     });
 
-    // Generate PDF via PDFShift
+    const pdfServiceUrl = process.env.PDF_SERVICE_URL;
+    if (!pdfServiceUrl) {
+      throw new Error("PDF_SERVICE_URL is not configured");
+    }
+
+    // Generate PDF via internal Puppeteer pdf-service
     console.log("Generating PDF for", data.name);
-    const pdfBuffer = await callPdfShift({
-      source: html,
-      landscape: true,
-      format: "A4",
-      margin: "0",
-      use_print: false,
+    const pdfRes = await fetch(`${pdfServiceUrl}/render-pdf`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-internal-key": process.env.PDF_SERVICE_API_KEY,
+      },
+      body: JSON.stringify({ html, landscape: true }),
     });
+
+    if (!pdfRes.ok) {
+      const errText = await pdfRes.text().catch(() => "");
+      throw new Error(
+        `PDF service failed (${pdfRes.status}): ${errText}`,
+      );
+    }
+
+    const pdfBuffer = Buffer.from(await pdfRes.arrayBuffer());
     console.log("PDF generated, size:", pdfBuffer.length, "bytes");
 
     // Send email with PDF attachment
