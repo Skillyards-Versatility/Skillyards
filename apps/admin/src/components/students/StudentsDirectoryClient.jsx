@@ -15,6 +15,7 @@ const STATUS_TABS = [
 export function StudentsDirectoryClient({
   initialStudents = [],
   initialBatches = [],
+  courses = [],
   canEdit = false,
   totalStudents = 0,
   limit = 100,
@@ -40,6 +41,7 @@ export function StudentsDirectoryClient({
       {/* Course Batches Section with Cards and Create Batch button */}
       <CourseBatchesSection
         batches={initialBatches}
+        courses={courses}
         activeBatchId={selectedBatchId}
         canEdit={canEdit}
         onSelectBatch={(batchId) => {
@@ -90,6 +92,7 @@ export function StudentsDirectoryClient({
         <StudentTable
           students={initialStudents}
           batches={initialBatches}
+          courses={courses}
           selectedCourse={selectedCourse}
           setSelectedCourse={setSelectedCourse}
           selectedBatchId={selectedBatchId}

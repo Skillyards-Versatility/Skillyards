@@ -20,6 +20,7 @@ import {
   MessageSquare,
   MessageCircle,
   Settings,
+  BookOpen,
 } from "lucide-react";
 import { Logo } from "@/components/layout/Logo";
 import { useSidebar } from "@/components/providers/SidebarProvider";
@@ -38,6 +39,12 @@ const navItems = [
     icon: Users,
     minRole: "MANAGER",
     featureFlag: "students_feature",
+  },
+  {
+    name: "Courses",
+    href: "/courses",
+    icon: BookOpen,
+    minRole: "MANAGER",
   },
   {
     name: "Enquiries",

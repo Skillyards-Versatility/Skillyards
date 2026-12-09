@@ -3,19 +3,25 @@
 import { useEffect, useState } from "react";
 import { UserPlus, Layers } from "lucide-react";
 import { getBatches } from "@/actions/batch";
+import { getCourses } from "@/actions/course";
 import { LaptopOptedToggle } from "@/components/ui/LaptopOptedToggle";
 import { StudentPhotoUpload } from "@/components/students/StudentPhotoUpload";
-
-const COURSES = [
-  "OJT (Full Stack Development)",
-  "OJT (Advanced Digital Marketing)",
-  "OJD (Bachelor of Computer Applications)",
-  "OJD (Bachelor of Business Administration)",
-];
+import { COURSES } from "@/lib/courses";
 
 export function IdentityForm({ formData, setFormData }) {
   const [batches, setBatches] = useState([]);
+  const [courses, setCourses] = useState(() =>
+    COURSES.map((displayName) => ({ displayName, defaultFee: null })),
+  );
   const [isLoadingBatches, setIsLoadingBatches] = useState(false);
+
+  useEffect(() => {
+    getCourses()
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) setCourses(list);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     async function loadBatches() {
@@ -39,11 +45,15 @@ export function IdentityForm({ formData, setFormData }) {
 
   const handleCourseChange = (e) => {
     const selectedCourse = e.target.value;
+    const matched = courses.find((c) => c.displayName === selectedCourse);
     setFormData({
       ...formData,
       course: selectedCourse,
       batchId: "",
       batchName: "",
+      ...(matched?.defaultFee && !formData.baseAmount
+        ? { baseAmount: String(matched.defaultFee) }
+        : {}),
     });
   };
 
@@ -104,9 +114,13 @@ export function IdentityForm({ formData, setFormData }) {
               className="input bg-background text-foreground"
             >
               <option value="" className="bg-card text-foreground">Select a course</option>
-              {COURSES.map((c) => (
-                <option key={c} value={c} className="bg-card text-foreground">
-                  {c}
+              {courses.map((c) => (
+                <option
+                  key={c.displayName}
+                  value={c.displayName}
+                  className="bg-card text-foreground"
+                >
+                  {c.displayName}
                 </option>
               ))}
             </select>

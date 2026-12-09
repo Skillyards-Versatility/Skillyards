@@ -6,21 +6,18 @@ import { X, Loader2 } from "lucide-react";
 import { updateStudent } from "@/actions/student";
 import { LaptopOptedToggle } from "@/components/ui/LaptopOptedToggle";
 import { StudentPhotoUpload } from "@/components/students/StudentPhotoUpload";
-
-const COURSES = [
-  "OJT (Full Stack Development)",
-  "OJT (Advanced Digital Marketing)",
-  "OJD (Bachelor of Computer Applications)",
-  "OJD (Bachelor of Business Administration)",
-];
+import { COURSES } from "@/lib/courses";
 
 export function EditStudentModal({
   isOpen,
   onClose,
   student,
   batches = [],
+  courses = [],
   onSuccess,
 }) {
+  const courseOptions =
+    courses.length > 0 ? courses.map((c) => c.displayName) : COURSES;
   const [form, setForm] = useState(() => ({
     name: student?.name || "",
     phone: student?.phone || "",
@@ -193,7 +190,7 @@ export function EditStudentModal({
                 <option value="" className="bg-card text-foreground">
                   Select Course
                 </option>
-                {COURSES.map((c) => (
+                {courseOptions.map((c) => (
                   <option key={c} value={c} className="bg-card text-foreground">
                     {c}
                   </option>

@@ -4,21 +4,20 @@ import { useState } from "react";
 import { X, Layers, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { createBatch } from "@/actions/batch";
-
-const COURSES = [
-  "OJT (Full Stack Development)",
-  "OJT (Advanced Digital Marketing)",
-  "OJD (Bachelor of Computer Applications)",
-  "OJD (Bachelor of Business Administration)",
-];
+import { COURSES } from "@/lib/courses";
 
 export function CreateBatchModal({
   isOpen,
   onClose,
   onSuccess,
   initialCourse = "",
+  courses = [],
 }) {
-  const [courseName, setCourseName] = useState(initialCourse || COURSES[0]);
+  const courseOptions =
+    courses.length > 0 ? courses.map((c) => c.displayName) : COURSES;
+  const [courseName, setCourseName] = useState(
+    initialCourse || courseOptions[0],
+  );
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [status, setStatus] = useState("active");
@@ -88,7 +87,7 @@ export function CreateBatchModal({
               className="input"
               required
             >
-              {COURSES.map((c) => (
+              {courseOptions.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>

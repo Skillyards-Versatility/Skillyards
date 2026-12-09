@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSettings } from "@/actions/settings";
+import { getCourses } from "@/actions/course";
 import Link from "next/link";
 import { API } from "@/lib/api";
 import { getAuthHeaders, getSession } from "@/lib/auth";
@@ -71,9 +72,10 @@ export default async function StudentsListPage({ searchParams }) {
         ? "completed"
         : "ongoing";
 
-  const [students, batches, stats] = await Promise.all([
+  const [students, batches, courses, stats] = await Promise.all([
     getStudents(limit, offset, status),
     getBatches(),
+    getCourses(),
     (async () => {
       try {
         const statsRes = await fetch(
@@ -120,6 +122,7 @@ export default async function StudentsListPage({ searchParams }) {
       <StudentsDirectoryClient
         initialStudents={students}
         initialBatches={batches}
+        courses={courses}
         canEdit={canEdit}
         totalStudents={totalStudents}
         limit={limit}

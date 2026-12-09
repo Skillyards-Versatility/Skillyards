@@ -21,17 +21,12 @@ import { deleteStudent, updateStudent } from "@/actions/student";
 import { AssignBatchModal } from "./AssignBatchModal";
 import { EditStudentModal } from "./EditStudentModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-
-const COURSES = [
-  "OJT (Full Stack Development)",
-  "OJT (Advanced Digital Marketing)",
-  "OJD (Bachelor of Computer Applications)",
-  "OJD (Bachelor of Business Administration)",
-];
+import { COURSES } from "@/lib/courses";
 
 export function StudentTable({
   students = [],
   batches = [],
+  courses = [],
   selectedCourse = "",
   setSelectedCourse,
   selectedBatchId = "",
@@ -57,6 +52,9 @@ export function StudentTable({
   const handleDeleteStudent = (student) => {
     setConfirmDeleteStudent(student);
   };
+
+  const courseOptions =
+    courses.length > 0 ? courses.map((c) => c.displayName) : COURSES;
 
   // Available batches for selected course dropdown
   const availableBatchesForFilter = selectedCourse
@@ -122,7 +120,7 @@ export function StudentTable({
               className="bg-transparent border-none outline-none cursor-pointer pr-2 font-medium"
             >
               <option value="">All Courses</option>
-              {COURSES.map((c) => (
+              {courseOptions.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
@@ -464,6 +462,7 @@ export function StudentTable({
           onClose={() => setEditingDetailsStudent(null)}
           student={editingDetailsStudent}
           batches={batches}
+          courses={courses}
           onSuccess={() => {
             if (onStudentUpdated) onStudentUpdated();
           }}
