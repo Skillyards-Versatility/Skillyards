@@ -6,28 +6,33 @@ export default async function TestStartPage({ searchParams }) {
   const params = await searchParams;
   const leadId = params?.leadId;
 
-  if (!leadId) {
+  if (typeof leadId !== "string" || !leadId) {
     redirect("/10-minutes-test");
   }
 
-  let lead = null;
+  const apiBase =
+    process.env.INTERNAL_API_URL ||
+    process.env.NEXT_PUBLIC_API_URL ||
+    "http://127.0.0.1:3000";
+  const validationUrl = new URL("/api/test/validate", apiBase);
+  validationUrl.searchParams.set("leadId", leadId);
 
-  try {
-    const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
-    const res = await fetch(`${BASE_URL}/api/test/validate?leadId=${leadId}`, {
-      cache: "no-store",
-    });
+  const res = await fetch(validationUrl, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  });
 
-    if (res.ok) {
-      const data = await res.json();
-      lead = data?.lead;
-    }
-  } catch (err) {
-    console.error("Validation fetch failed:", err);
+  if (res.status === 400 || res.status === 404) {
+    redirect("/10-minutes-test");
   }
 
-  if (!lead) {
-    redirect("/10-minutes-test");
+  if (!res.ok) {
+    throw new Error(`Test validation failed with HTTP ${res.status}`);
+  }
+
+  const { lead } = await res.json();
+  if (!lead?.id) {
+    throw new Error("Test validation returned an invalid response");
   }
 
   return (

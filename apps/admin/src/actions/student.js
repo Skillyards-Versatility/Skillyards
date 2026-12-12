@@ -2,7 +2,7 @@
 
 import { revalidatePath, revalidateTag } from "next/cache";
 
-import { API } from "@/lib/api";
+import { getServerApi, readApiJson } from "@/lib/server-api";
 import { getAuthHeaders, getSession, getRawToken } from "@/lib/auth";
 
 async function requireAdmin() {
@@ -17,13 +17,13 @@ export async function updateStudent(studentId, studentData) {
   try {
     await requireAdmin();
 
-    const res = await fetch(`${API}/api/students/${studentId}`, {
+    const res = await fetch(`${getServerApi()}/api/students/${studentId}`, {
       method: "PATCH",
       headers: await getAuthHeaders(),
       body: JSON.stringify(studentData),
     });
 
-    const data = await res.json();
+    const data = await readApiJson(res);
 
     if (!res.ok) {
       throw new Error(
@@ -47,12 +47,12 @@ export async function deleteStudent(studentId) {
   try {
     await requireAdmin();
 
-    const res = await fetch(`${API}/api/students/${studentId}`, {
+    const res = await fetch(`${getServerApi()}/api/students/${studentId}`, {
       method: "DELETE",
       headers: await getAuthHeaders(),
     });
 
-    const data = await res.json();
+    const data = await readApiJson(res);
 
     if (!res.ok) {
       throw new Error(data?.error || "Failed to delete student");
@@ -71,13 +71,13 @@ export async function completeBatch(batchId, force = false) {
   try {
     await requireAdmin();
 
-    const res = await fetch(`${API}/api/batches/${batchId}/complete`, {
+    const res = await fetch(`${getServerApi()}/api/batches/${batchId}/complete`, {
       method: "POST",
       headers: await getAuthHeaders(),
       body: JSON.stringify({ force }),
     });
 
-    const data = await res.json();
+    const data = await readApiJson(res);
 
     if (res.status === 409 && data?.requiresConfirmation) {
       return data;
@@ -102,13 +102,13 @@ export async function updateStudentPlan(studentId, planData) {
   try {
     await requireAdmin();
 
-    const res = await fetch(`${API}/api/students/${studentId}/plan`, {
+    const res = await fetch(`${getServerApi()}/api/students/${studentId}/plan`, {
       method: "PATCH",
       headers: await getAuthHeaders(),
       body: JSON.stringify(planData),
     });
 
-    const data = await res.json();
+    const data = await readApiJson(res);
 
     if (!res.ok) {
       throw new Error(data.error || "Failed to update plan");
@@ -133,7 +133,7 @@ export async function updateInstallment(
     await requireAdmin();
 
     const res = await fetch(
-      `${API}/api/students/${studentId}/plan/installments/${installmentId}`,
+      `${getServerApi()}/api/students/${studentId}/plan/installments/${installmentId}`,
       {
         method: "PATCH",
         headers: await getAuthHeaders(),
@@ -141,7 +141,7 @@ export async function updateInstallment(
       },
     );
 
-    const data = await res.json();
+    const data = await readApiJson(res);
 
     if (!res.ok) {
       throw new Error(data.error || "Failed to update installment");
@@ -158,7 +158,7 @@ export async function updateInstallment(
 
 export async function createStudent(studentData) {
   try {
-    const res = await fetch(`${API}/api/students`, {
+    const res = await fetch(`${getServerApi()}/api/students`, {
       method: "POST",
       headers: await getAuthHeaders(),
       body: JSON.stringify(studentData),
@@ -166,7 +166,7 @@ export async function createStudent(studentData) {
 
     let data;
     try {
-      data = await res.json();
+      data = await readApiJson(res);
     } catch {
       data = null;
     }
@@ -197,13 +197,13 @@ export async function createStudent(studentData) {
 
 export async function createStudentPlan(studentId, planData) {
   try {
-    const res = await fetch(`${API}/api/students/${studentId}/plan`, {
+    const res = await fetch(`${getServerApi()}/api/students/${studentId}/plan`, {
       method: "POST",
       headers: await getAuthHeaders(),
       body: JSON.stringify(planData),
     });
 
-    const data = await res.json();
+    const data = await readApiJson(res);
 
     if (!res.ok) {
       throw new Error(data.message || "Failed to create plan");
@@ -222,7 +222,7 @@ export async function createStudentPlan(studentId, planData) {
 export async function addFlexibleInstallment(studentId, installmentData) {
   try {
     const res = await fetch(
-      `${API}/api/students/${studentId}/plan/installments`,
+      `${getServerApi()}/api/students/${studentId}/plan/installments`,
       {
         method: "POST",
         headers: await getAuthHeaders(),
@@ -230,7 +230,7 @@ export async function addFlexibleInstallment(studentId, installmentData) {
       },
     );
 
-    const data = await res.json();
+    const data = await readApiJson(res);
 
     if (!res.ok) {
       throw new Error(data.message || "Failed to add installment");
@@ -246,13 +246,13 @@ export async function addFlexibleInstallment(studentId, installmentData) {
 
 export async function addStudentPayment(studentId, paymentData) {
   try {
-    const res = await fetch(`${API}/api/students/${studentId}/payments`, {
+    const res = await fetch(`${getServerApi()}/api/students/${studentId}/payments`, {
       method: "POST",
       headers: await getAuthHeaders(),
       body: JSON.stringify(paymentData),
     });
 
-    const data = await res.json();
+    const data = await readApiJson(res);
 
     if (!res.ok) {
       const errMsg =
@@ -313,13 +313,13 @@ export async function uploadStudentPhoto(formData) {
     uploadFormData.append("file", blob, `photo_${Date.now()}.${safeExt}`);
 
     const token = await getRawToken();
-    const res = await fetch(`${API}/api/students/photo`, {
+    const res = await fetch(`${getServerApi()}/api/students/photo`, {
       method: "POST",
       headers: token ? { Cookie: `session=${token}` } : {},
       body: uploadFormData,
     });
 
-    const result = await res.json();
+    const result = await readApiJson(res);
     if (!result.success) {
       return { error: result.message || "Upload failed" };
     }

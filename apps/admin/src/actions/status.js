@@ -1,6 +1,6 @@
 "use server";
 
-import { API } from "@/lib/api";
+import { getServerApi, readApiJson } from "@/lib/server-api";
 import { getRawToken } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 
@@ -11,13 +11,13 @@ async function authHeaders() {
 
 export async function updateStatus({ statusEmoji, statusText, statusClearAt }) {
   try {
-    const res = await fetch(`${API}/api/users/status`, {
+    const res = await fetch(`${getServerApi()}/api/users/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({ statusEmoji, statusText, statusClearAt }),
     });
 
-    const result = await res.json();
+    const result = await readApiJson(res);
 
     if (result.success) {
       revalidatePath("/team");
@@ -32,11 +32,11 @@ export async function updateStatus({ statusEmoji, statusText, statusClearAt }) {
 
 export async function getTeamStatuses() {
   try {
-    const res = await fetch(`${API}/api/users/status`, {
+    const res = await fetch(`${getServerApi()}/api/users/status`, {
       headers: await authHeaders(),
       cache: "no-store",
     });
-    return res.json();
+    return readApiJson(res);
   } catch (err) {
     console.error("[ADMIN][ERROR] getTeamStatuses:", err.message);
     return { success: false, message: err.message };

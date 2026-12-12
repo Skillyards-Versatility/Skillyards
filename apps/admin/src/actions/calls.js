@@ -4,7 +4,7 @@ import { db, followUps, users, callAnalyses } from "@repo/db";
 import { eq, desc, sql } from "drizzle-orm";
 import { getSession } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
-import { API } from "@/lib/api";
+import { getServerApi, readApiJson } from "@/lib/server-api";
 
 let migrated = false;
 
@@ -206,7 +206,7 @@ export async function getUploadPresignedUrlAction(
       isTrainingInput === true || (isTrainingInput === null && user.isTraining);
 
     const response = await fetch(
-      `${API}/api/telephony/presign?telecaller_id=${telecallerId}&to_number=${cleanPhone}&recording_ext=${ext}&is_training=${isTraining}`,
+      `${getServerApi()}/api/telephony/presign?telecaller_id=${telecallerId}&to_number=${cleanPhone}&recording_ext=${ext}&is_training=${isTraining}`,
       {
         headers: {
           "x-app-secret":
@@ -216,7 +216,7 @@ export async function getUploadPresignedUrlAction(
       },
     );
 
-    const data = await response.json();
+    const data = await readApiJson(response);
     if (!response.ok || !data.success) {
       return {
         success: false,

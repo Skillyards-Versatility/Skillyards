@@ -3,6 +3,7 @@ import { students } from "@repo/db";
 import { validateCreateStudent } from "@/modules/students/student.schema";
 import { getStudentList } from "@/modules/students/student.service";
 import { createProtectedRoute } from "@/lib/middleware";
+import { STUDENT_READ_RATE_LIMIT } from "@/lib/rateLimiter";
 import { canAccessStudent } from "@/lib/permissions";
 
 /**
@@ -97,6 +98,7 @@ async function postHandler(req, { ctx }) {
 // ── STRUCTURAL ENFORCEMENT ──
 export const GET = createProtectedRoute(getHandler, {
   policy: canAccessStudent,
+  rateLimit: STUDENT_READ_RATE_LIMIT,
 });
 
 export const POST = createProtectedRoute(postHandler, {

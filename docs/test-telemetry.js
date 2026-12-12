@@ -7,8 +7,12 @@
 
 import { neon } from "@neondatabase/serverless";
 
-const dbUrl =
-  "postgresql://neondb_owner:npg_3Ziyfzo1MVng@ep-old-cell-aepno7oh-pooler.c-2.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
+const dbUrl = process.env.DATABASE_URL;
+const secret = process.env.CALL_TRACKER_SECRET;
+if (!dbUrl || !secret) {
+  throw new Error("DATABASE_URL and CALL_TRACKER_SECRET are required.");
+}
+
 const sql = neon(dbUrl);
 
 // Base64 encoding of a tiny valid 1-second silent MP3
@@ -33,7 +37,6 @@ async function simulate() {
     recording_base64: MOCK_AUDIO_BASE64,
   };
 
-  const secret = "f8fe36033866cd8b2630e77a3322784d";
   const url = "http://localhost:3000/api/telephony/gsm-callback";
 
   console.log(`Sending mock payload to ${url}...`);

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
-import { API } from "@/lib/api";
+import { getServerApi, readApiJson } from "@/lib/server-api";
 import { getAuthHeaders, getSession } from "@/lib/auth";
 import { COURSES } from "@/lib/courses";
 
@@ -16,8 +16,8 @@ async function requireManagerOrAdmin() {
 export async function getCourses(includeAll = false) {
   try {
     const url = includeAll
-      ? `${API}/api/courses?all=true`
-      : `${API}/api/courses`;
+      ? `${getServerApi()}/api/courses?all=true`
+      : `${getServerApi()}/api/courses`;
     const res = await fetch(url, {
       headers: await getAuthHeaders(),
       next: {
@@ -36,7 +36,7 @@ export async function getCourses(includeAll = false) {
       }));
     }
 
-    return await res.json();
+    return await readApiJson(res);
   } catch (err) {
     console.error("[ADMIN][ERROR] getCourses:", err.message);
     return COURSES.map((displayName) => ({
@@ -52,13 +52,13 @@ export async function getCourses(includeAll = false) {
 export async function createCourse(courseData) {
   await requireManagerOrAdmin();
 
-  const res = await fetch(`${API}/api/courses`, {
+  const res = await fetch(`${getServerApi()}/api/courses`, {
     method: "POST",
     headers: await getAuthHeaders(),
     body: JSON.stringify(courseData),
   });
 
-  const data = await res.json();
+  const data = await readApiJson(res);
   if (!res.ok) {
     throw new Error(
       data?.error?.fieldErrors
@@ -76,13 +76,13 @@ export async function createCourse(courseData) {
 export async function updateCourse(courseId, courseData) {
   await requireManagerOrAdmin();
 
-  const res = await fetch(`${API}/api/courses/${courseId}`, {
+  const res = await fetch(`${getServerApi()}/api/courses/${courseId}`, {
     method: "PATCH",
     headers: await getAuthHeaders(),
     body: JSON.stringify(courseData),
   });
 
-  const data = await res.json();
+  const data = await readApiJson(res);
   if (!res.ok) {
     throw new Error(
       data?.error?.fieldErrors

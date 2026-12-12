@@ -1,6 +1,7 @@
 import { db } from "@repo/db";
 import { getDashboardStats } from "@/modules/students/student.service";
 import { createProtectedRoute } from "@/lib/middleware";
+import { STUDENT_READ_RATE_LIMIT } from "@/lib/rateLimiter";
 import { canAccessStudent } from "@/lib/permissions";
 
 /**
@@ -16,4 +17,5 @@ async function getHandler(req) {
 // ── STRUCTURAL ENFORCEMENT ──
 export const GET = createProtectedRoute(getHandler, {
   policy: canAccessStudent, // Using canAccessStudent with null resource for list/stats check
+  rateLimit: STUDENT_READ_RATE_LIMIT,
 });

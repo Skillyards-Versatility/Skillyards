@@ -21,6 +21,13 @@ const inMemory = global.__rateLimiterStore || new Map();
 if (process.env.NODE_ENV !== "production") global.__rateLimiterStore = inMemory;
 
 const IN_MEMORY_MAX_KEYS = 10000;
+const INCREMENT_WITH_EXPIRY = `
+  local count = redis.call("INCR", KEYS[1])
+  if count == 1 or redis.call("TTL", KEYS[1]) == -1 then
+    redis.call("EXPIRE", KEYS[1], ARGV[1])
+  end
+  return count
+`;
 
 let redisClient = null;
 let redisResolved = false;
@@ -140,10 +147,7 @@ async function checkWithRedis(redis, layers) {
   for (const layer of layers) {
     let count;
     try {
-      count = await redis.incr(layer.key);
-      if (count === 1) {
-        await redis.expire(layer.key, layer.ttlSeconds);
-      }
+      count = await redis.eval(INCREMENT_WITH_EXPIRY, [layer.key], [layer.ttlSeconds]);
     } catch (err) {
       console.error(
         "[RATE_LIMITER] Redis check failed — failing open:",
@@ -167,7 +171,7 @@ function checkWithMemory(layers, now) {
 
     if (entry && entry.expiresAt > now) {
       if (entry.count >= layer.limit) {
-        return { limited: true, retryAfterMs: entry.expiresAt - now };
+        return { limited: true, retryAfterMs: layer.retryAfterMs };
       }
       entry.count += 1;
     } else {
@@ -186,4 +190,14 @@ export const DEFAULT_RATE_LIMIT = {
   burst: { limit: 10, windowMs: 15000 },
   hourly: null,
   daily: null,
+};
+
+export const STUDENT_READ_RATE_LIMIT = {
+  ...DEFAULT_RATE_LIMIT,
+  prefix: "student-read",
+};
+
+export const FILE_READ_RATE_LIMIT = {
+  ...DEFAULT_RATE_LIMIT,
+  prefix: "file-read",
 };

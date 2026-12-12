@@ -1,6 +1,6 @@
 "use server";
 
-import { API } from "@/lib/api";
+import { getServerApi, readApiJson } from "@/lib/server-api";
 import { getRawToken, getSession } from "@/lib/auth";
 
 async function authHeaders() {
@@ -43,11 +43,11 @@ export async function getCounsellingSessions({
     if (showTodayFollowUps) params.set("showTodayFollowUps", "true");
     if (followUpDate) params.set("followUpDate", followUpDate);
 
-    const res = await fetch(`${API}/api/counselling-sessions?${params}`, {
+    const res = await fetch(`${getServerApi()}/api/counselling-sessions?${params}`, {
       headers: await authHeaders(),
       cache: "no-store",
     });
-    return res.json();
+    return readApiJson(res);
   } catch (err) {
     console.error("[ADMIN][ERROR] getCounsellingSessions:", err.message);
     return { success: false, message: err.message };
@@ -69,7 +69,7 @@ export async function createCounsellingSession({
   imageKey,
 }) {
   try {
-    const res = await fetch(`${API}/api/counselling-sessions`, {
+    const res = await fetch(`${getServerApi()}/api/counselling-sessions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({
@@ -87,7 +87,7 @@ export async function createCounsellingSession({
         imageKey,
       }),
     });
-    return res.json();
+    return readApiJson(res);
   } catch (err) {
     console.error("[ADMIN][ERROR] createCounsellingSession:", err.message);
     return { success: false, message: err.message };
@@ -98,12 +98,12 @@ export async function updateCounsellingSession(id, data) {
   try {
     await requireAdmin();
 
-    const res = await fetch(`${API}/api/counselling-sessions/${id}`, {
+    const res = await fetch(`${getServerApi()}/api/counselling-sessions/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify(data),
     });
-    return res.json();
+    return readApiJson(res);
   } catch (err) {
     console.error("[ADMIN][ERROR] updateCounsellingSession:", err.message);
     return { success: false, message: err.message };
@@ -112,11 +112,11 @@ export async function updateCounsellingSession(id, data) {
 
 export async function deleteCounsellingSession(id) {
   try {
-    const res = await fetch(`${API}/api/counselling-sessions/${id}`, {
+    const res = await fetch(`${getServerApi()}/api/counselling-sessions/${id}`, {
       method: "DELETE",
       headers: await authHeaders(),
     });
-    return res.json();
+    return readApiJson(res);
   } catch (err) {
     console.error("[ADMIN][ERROR] deleteCounsellingSession:", err.message);
     return { success: false, message: err.message };

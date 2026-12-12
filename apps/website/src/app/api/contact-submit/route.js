@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { neon } from "@neondatabase/serverless";
 
-const ENQUIRY_API_URL = process.env.NEXT_PUBLIC_API_URL;
-const DEFAULT_DB_URL =
-  process.env.DATABASE_URL ||
-  "postgresql://neondb_owner:npg_3Ziyfzo1MVng@ep-old-cell-aepno7oh-pooler.c-2.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
+const ENQUIRY_API_URL =
+  process.env.INTERNAL_API_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://127.0.0.1:3000";
 
 export async function POST(request) {
   let payload;
@@ -18,77 +17,61 @@ export async function POST(request) {
     );
   }
 
-  let enquiryData = null;
+  let enquiryData;
+  try {
+    const headers = {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
 
-  // 1. Attempt to post through the primary backend API if available
-  if (ENQUIRY_API_URL) {
-    try {
-      const headers = {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      };
+    const forwardedFor = request.headers.get("x-forwarded-for");
+    const clientIp = (
+      forwardedFor?.split(",").pop() ||
+      request.headers.get("x-real-ip") ||
+      ""
+    ).trim();
+    if (clientIp) headers["x-forwarded-for"] = clientIp;
 
-      const forwardedFor = request.headers.get("x-forwarded-for");
-      const clientIp = (
-        forwardedFor?.split(",").pop() ||
-        request.headers.get("x-real-ip") ||
-        ""
-      ).trim();
-      if (clientIp) headers["x-forwarded-for"] = clientIp;
-
-      const enquiryResponse = await fetch(`${ENQUIRY_API_URL}/api/enquiries`, {
+    const enquiryResponse = await fetch(
+      `${ENQUIRY_API_URL.replace(/\/$/, "")}/api/enquiries`,
+      {
         method: "POST",
         headers,
         body: JSON.stringify(payload),
         cache: "no-store",
-      });
+        redirect: "error",
+        signal: AbortSignal.timeout(10000),
+      },
+    );
 
-      if (enquiryResponse.ok) {
-        try {
-          enquiryData = await enquiryResponse.json();
-        } catch {
-          enquiryData = null;
-        }
+    if (!enquiryResponse.ok) {
+      const { status } = enquiryResponse;
+      if (status >= 400 && status < 500) {
+        const retryAfter = enquiryResponse.headers.get("retry-after");
+        const error = await enquiryResponse.json().catch(() => null);
+        return NextResponse.json(
+          { message: error?.message || "Unable to submit your enquiry." },
+          {
+            status,
+            headers: retryAfter ? { "Retry-After": retryAfter } : undefined,
+          },
+        );
       }
-    } catch (proxyError) {
-      console.warn(
-        "Backend API unavailable, falling back to direct database insertion:",
-        proxyError.message,
-      );
+      throw new Error(`Enquiries API returned HTTP ${status}`);
     }
+
+    enquiryData = await enquiryResponse.json();
+    if (enquiryData?.success !== true) {
+      throw new Error("Enquiries API returned an invalid success response");
+    }
+  } catch (error) {
+    console.error("[CONTACT_SUBMIT] Enquiries API failed:", error.message);
+    return NextResponse.json(
+      { message: "Unable to confirm your enquiry right now." },
+      { status: error.name === "TimeoutError" ? 504 : 502 },
+    );
   }
 
-  // 2. Fallback: Directly insert into the Neon database so leads are never lost and appear in Admin Panel
-  if (!enquiryData) {
-    try {
-      const sql = neon(DEFAULT_DB_URL);
-      const rows = await sql`
-        INSERT INTO enquiries (first_name, last_name, email, phone, message, status)
-        VALUES (
-          ${payload.firstName || "Applicant"},
-          ${payload.lastName || ""},
-          ${payload.email},
-          ${payload.phone || ""},
-          ${payload.message || "Website Demo Enquiry"},
-          'new'
-        )
-        RETURNING id;
-      `;
-
-      enquiryData = {
-        id: rows[0]?.id,
-        message: "Enquiry submitted successfully.",
-      };
-    } catch (dbErr) {
-      console.error("Direct DB insertion error:", dbErr);
-      return NextResponse.json(
-        { message: "Unable to submit your enquiry right now. Please try again." },
-        { status: 502 },
-      );
-    }
-  }
-
-  // 3. Return success with confirmation token
   try {
     const token = crypto.randomUUID();
     const response = NextResponse.json({

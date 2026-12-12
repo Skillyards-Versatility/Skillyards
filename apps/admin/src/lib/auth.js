@@ -1,23 +1,25 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
-const secretKey =
-  process.env.JWT_SECRET || "skillyards_secret_key_change_me_in_prod";
-const encodedKey = new TextEncoder().encode(secretKey);
+function getSigningKey() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET is required for session authentication");
+  return new TextEncoder().encode(secret);
+}
 
 export async function encrypt(payload) {
   return new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(encodedKey);
+    .sign(getSigningKey());
 }
 
 export async function decrypt(session) {
   if (!session) return null;
 
   try {
-    const { payload } = await jwtVerify(session, encodedKey, {
+    const { payload } = await jwtVerify(session, getSigningKey(), {
       algorithms: ["HS256"],
     });
     return payload;
@@ -46,6 +48,7 @@ export async function updateSession() {
 
   // Refresh the session so it doesn't expire
   const parsed = await decrypt(session);
+  if (!parsed) return;
   parsed.expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   const res = await encrypt(parsed);
 
@@ -70,6 +73,7 @@ export async function updateSessionCookie(updates) {
   if (!session) return;
 
   const parsed = await decrypt(session);
+  if (!parsed) return;
   Object.assign(parsed, updates, {
     expires: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
   });

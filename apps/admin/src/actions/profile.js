@@ -5,7 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { getSession, updateSessionCookie, getRawToken } from "@/lib/auth";
-import { API } from "@/lib/api";
+import { getServerApi, readApiJson } from "@/lib/server-api";
 
 export async function getProfile() {
   const session = await getSession();
@@ -111,13 +111,13 @@ export async function uploadProfilePhoto(formData) {
     uploadFormData.append("file", blob, file.name);
 
     const token = await getRawToken();
-    const res = await fetch(`${API}/api/users/avatar`, {
+    const res = await fetch(`${getServerApi()}/api/users/avatar`, {
       method: "POST",
       headers: token ? { Cookie: `session=${token}` } : {},
       body: uploadFormData,
     });
 
-    const result = await res.json();
+    const result = await readApiJson(res);
     if (!result.success) {
       return { error: result.message || "Upload failed" };
     }

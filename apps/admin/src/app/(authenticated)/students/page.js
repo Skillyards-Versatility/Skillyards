@@ -2,14 +2,14 @@ import { redirect } from "next/navigation";
 import { getSettings } from "@/actions/settings";
 import { getCourses } from "@/actions/course";
 import Link from "next/link";
-import { API } from "@/lib/api";
+import { getServerApi, readApiJson } from "@/lib/server-api";
 import { getAuthHeaders, getSession } from "@/lib/auth";
 import { StudentsDirectoryClient } from "@/components/students/StudentsDirectoryClient";
 
 async function getStudents(limit = 100, offset = 0, status = "active") {
   try {
     const res = await fetch(
-      `${API}/api/students?limit=${limit}&offset=${offset}&status=${status}`,
+      `${getServerApi()}/api/students?limit=${limit}&offset=${offset}&status=${status}`,
       {
         headers: await getAuthHeaders(),
         cache: "no-store",
@@ -23,7 +23,7 @@ async function getStudents(limit = 100, offset = 0, status = "active") {
       return [];
     }
 
-    return await res.json();
+    return await readApiJson(res);
   } catch (err) {
     console.error(
       "[ADMIN][ERROR] Network error fetching students:",
@@ -35,7 +35,7 @@ async function getStudents(limit = 100, offset = 0, status = "active") {
 
 async function getBatches() {
   try {
-    const res = await fetch(`${API}/api/batches`, {
+    const res = await fetch(`${getServerApi()}/api/batches`, {
       headers: await getAuthHeaders(),
       next: {
         revalidate: 60,
@@ -50,7 +50,7 @@ async function getBatches() {
       return [];
     }
 
-    return await res.json();
+    return await readApiJson(res);
   } catch (err) {
     console.error(
       "[ADMIN][ERROR] Network error fetching batches:",
@@ -79,7 +79,7 @@ export default async function StudentsListPage({ searchParams }) {
     (async () => {
       try {
         const statsRes = await fetch(
-          `${API}/api/students/stats?scope=${scope}`,
+          `${getServerApi()}/api/students/stats?scope=${scope}`,
           {
             headers: await getAuthHeaders(),
             cache: "no-store",

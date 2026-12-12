@@ -1,9 +1,11 @@
 import { jwtVerify } from "jose";
 import { randomUUID } from "node:crypto";
 
-const secretKey =
-  process.env.JWT_SECRET || "skillyards_secret_key_change_me_in_prod";
-const encodedKey = new TextEncoder().encode(secretKey);
+function getSigningKey() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET is required for session authentication");
+  return new TextEncoder().encode(secret);
+}
 
 /**
  * Decrypts and validates a JWT token.
@@ -12,7 +14,7 @@ export async function decrypt(token, requestId = "unknown") {
   if (!token) return null;
 
   try {
-    const { payload } = await jwtVerify(token, encodedKey, {
+    const { payload } = await jwtVerify(token, getSigningKey(), {
       algorithms: ["HS256"],
     });
     return payload;
@@ -40,7 +42,11 @@ export async function decrypt(token, requestId = "unknown") {
  */
 export async function getRequestContext(req) {
   const startTime = Date.now();
-  const requestId = req.headers.get("x-request-id") || randomUUID();
+  const suppliedId = req.headers.get("x-request-id");
+  const requestId =
+    suppliedId && /^[a-zA-Z0-9_-]{1,64}$/.test(suppliedId)
+      ? suppliedId
+      : randomUUID();
 
   const ctx = {
     requestId,

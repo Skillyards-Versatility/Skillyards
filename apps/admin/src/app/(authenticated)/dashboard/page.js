@@ -8,7 +8,7 @@ import { DashboardScopeFilter } from "@/components/dashboard/DashboardScopeFilte
 
 export const dynamic = "force-dynamic";
 
-import { API } from "@/lib/api";
+import { getServerApi } from "@/lib/server-api";
 import { getAuthHeaders } from "@/lib/auth";
 
 async function getDashboardData(
@@ -22,6 +22,12 @@ async function getDashboardData(
 ) {
   try {
     const headers = await getAuthHeaders();
+    const apiBase = getServerApi();
+    const fetchOptions = {
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+    };
     const statusParam =
       scope === "completed"
         ? "completed"
@@ -29,7 +35,7 @@ async function getDashboardData(
           ? "ongoing_and_completed"
           : "active";
 
-    let latestUrl = `${API}/api/students?limit=${limit}&offset=${offset}&enrolledIn=${enrolledIn}&status=${statusParam}`;
+    let latestUrl = `${apiBase}/api/students?limit=${limit}&offset=${offset}&enrolledIn=${enrolledIn}&status=${statusParam}`;
     if (enrolledIn === "custom" && startDate) {
       latestUrl += `&startDate=${startDate}`;
       if (endDate) {
@@ -41,15 +47,9 @@ async function getDashboardData(
     }
 
     const [statsRes, outstandingRes, latestRes] = await Promise.all([
-      fetch(`${API}/api/students/stats?scope=${scope}`, {
-        headers,
-        cache: "no-store",
-      }),
-      fetch(`${API}/api/students?limit=5&status=${statusParam}`, {
-        headers,
-        cache: "no-store",
-      }),
-      fetch(latestUrl, { headers, cache: "no-store" }),
+      fetch(`${apiBase}/api/students/stats?scope=${scope}`, fetchOptions),
+      fetch(`${apiBase}/api/students?limit=5&status=${statusParam}`, fetchOptions),
+      fetch(latestUrl, fetchOptions),
     ]);
 
     if (!statsRes.ok || !outstandingRes.ok || !latestRes.ok) {

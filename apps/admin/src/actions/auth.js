@@ -8,7 +8,7 @@ import { cookies } from "next/headers";
 import { encrypt } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import crypto from "crypto";
-import { API } from "@/lib/api";
+import { getServerApi } from "@/lib/server-api";
 
 const loginSchema = z.object({
   email: z.string().email({ message: "Invalid email address" }),
@@ -125,7 +125,7 @@ export async function forgotPassword(prevState, formData) {
       const resetLink = `${adminUrl}/reset-password?token=${token}`;
 
       try {
-        await fetch(`${API}/api/auth/send-reset-email`, {
+        await fetch(`${getServerApi()}/api/auth/send-reset-email`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: user.email, resetLink }),

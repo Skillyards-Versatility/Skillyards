@@ -1,4 +1,4 @@
-import { API } from "@/lib/api";
+import { getServerApi } from "@/lib/server-api";
 import { getRawToken } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -6,19 +6,27 @@ export const dynamic = "force-dynamic";
 export async function GET(req, { params }) {
   try {
     const { key } = await params;
-    const fileKey = Array.isArray(key) ? key.join("/") : key;
+    const fileKey = (Array.isArray(key) ? key : [key])
+      .map(encodeURIComponent)
+      .join("/");
 
     const token = await getRawToken();
-    const res = await fetch(`${API}/api/files/${fileKey}`, {
+    const apiBase = getServerApi();
+    const res = await fetch(`${apiBase}/api/files/${fileKey}`, {
       headers: token ? { Cookie: `session=${token}` } : {},
       cache: "no-store",
     });
 
-    if (!res.ok) {
-      return new Response(res.statusText, { status: res.status });
+    const headers = new Headers();
+    for (const name of ["Retry-After", "X-Request-Id"]) {
+      const value = res.headers.get(name);
+      if (value) headers.set(name, value);
     }
 
-    const headers = new Headers();
+    if (!res.ok) {
+      return new Response(res.statusText, { status: res.status, headers });
+    }
+
     const contentType = res.headers.get("content-type");
     const contentLength = res.headers.get("content-length");
     const cacheControl = res.headers.get("cache-control");
