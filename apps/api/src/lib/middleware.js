@@ -26,7 +26,7 @@ export function createProtectedRoute(
 ) {
   return async (req, context) => {
     const ctx = await getRequestContext(req);
-    const headers = corsHeaders(req);
+    const headers = { ...corsHeaders(req), "X-Request-Id": ctx.requestId };
 
     // ── CORS PREFLIGHT ──
     if (req.method === "OPTIONS") {
@@ -42,11 +42,8 @@ export function createProtectedRoute(
 
         if (!authKey || authKey !== expectedKey) {
           ctx.warn("INTERNAL_AUTH_FAILURE", { url: req.url });
-          return new Response(
-            JSON.stringify({
-              success: false,
-              message: "Forbidden (Internal Only)",
-            }),
+          return Response.json(
+            { success: false, message: "Forbidden (Internal Only)" },
             { status: 403, headers },
           );
         }
@@ -58,8 +55,8 @@ export function createProtectedRoute(
       // 1. ── AUTHENTICATION (Bypass allowed ONLY if internal or public) ──
       if (!ctx.session && !isPublic && !internalServiceOnly) {
         ctx.warn("UNAUTHORIZED_ACCESS_ATTEMPT", { url: req.url });
-        return new Response(
-          JSON.stringify({ success: false, message: "Unauthorized" }),
+        return Response.json(
+          { success: false, message: "Unauthorized" },
           { status: 401, headers },
         );
       }
@@ -89,11 +86,8 @@ export function createProtectedRoute(
           prefix: limits.prefix,
           retryAfterMs,
         });
-        return new Response(
-          JSON.stringify({
-            success: false,
-            message: "Too many requests. Please wait.",
-          }),
+        return Response.json(
+          { success: false, message: "Too many requests. Please wait." },
           {
             status: 429,
             headers: {
@@ -110,8 +104,8 @@ export function createProtectedRoute(
         resource = await resourceLoader(resourceId);
         if (!resource) {
           ctx.warn("RESOURCE_NOT_FOUND", { resourceId });
-          return new Response(
-            JSON.stringify({ success: false, message: "Resource not found" }),
+          return Response.json(
+            { success: false, message: "Resource not found" },
             { status: 404, headers },
           );
         }
@@ -129,8 +123,8 @@ export function createProtectedRoute(
       });
 
       if (!authorized) {
-        return new Response(
-          JSON.stringify({ success: false, message: "Forbidden" }),
+        return Response.json(
+          { success: false, message: "Forbidden" },
           { status: 403, headers },
         );
       }
@@ -153,8 +147,8 @@ export function createProtectedRoute(
         error: error.message,
         stack: error.stack,
       });
-      return new Response(
-        JSON.stringify({ success: false, message: "Internal Server Error" }),
+      return Response.json(
+        { success: false, message: "Internal Server Error" },
         { status: 500, headers },
       );
     }

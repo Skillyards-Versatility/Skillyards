@@ -1,6 +1,6 @@
 "use server";
 
-import { API } from "@/lib/api";
+import { getServerApi, readApiJson } from "@/lib/server-api";
 import { getRawToken } from "@/lib/auth";
 
 async function authHeaders() {
@@ -17,7 +17,7 @@ export async function applyLeave({
   halfDayPeriod,
 }) {
   try {
-    const res = await fetch(`${API}/api/leaves`, {
+    const res = await fetch(`${getServerApi()}/api/leaves`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({
@@ -29,7 +29,7 @@ export async function applyLeave({
         halfDayPeriod,
       }),
     });
-    return res.json();
+    return readApiJson(res);
   } catch (err) {
     console.error("[ADMIN][ERROR] applyLeave:", err.message);
     return { success: false, message: err.message };
@@ -38,11 +38,11 @@ export async function applyLeave({
 
 export async function getLeaves() {
   try {
-    const res = await fetch(`${API}/api/leaves`, {
+    const res = await fetch(`${getServerApi()}/api/leaves`, {
       headers: await authHeaders(),
       cache: "no-store",
     });
-    return res.json();
+    return readApiJson(res);
   } catch (err) {
     console.error("[ADMIN][ERROR] getLeaves:", err.message);
     return { success: false, message: err.message };
@@ -51,12 +51,12 @@ export async function getLeaves() {
 
 export async function updateLeaveStatus(id, status, rejectionReason) {
   try {
-    const res = await fetch(`${API}/api/leaves/${id}`, {
+    const res = await fetch(`${getServerApi()}/api/leaves/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({ status, rejectionReason }),
     });
-    return res.json();
+    return readApiJson(res);
   } catch (err) {
     console.error("[ADMIN][ERROR] updateLeaveStatus:", err.message);
     return { success: false, message: err.message };

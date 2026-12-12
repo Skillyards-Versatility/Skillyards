@@ -1,6 +1,6 @@
 "use server";
 
-import { API } from "@/lib/api";
+import { getServerApi, readApiJson } from "@/lib/server-api";
 import {
   getIstDate,
   isIstBeforeCutoff,
@@ -32,13 +32,13 @@ export async function submitEodReport({ date, data, screenshotKey }) {
       };
     }
 
-    const res = await fetch(`${API}/api/eod`, {
+    const res = await fetch(`${getServerApi()}/api/eod`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({ date: targetDate, data, screenshotKey }),
     });
 
-    const result = await res.json();
+    const result = await readApiJson(res);
     return result;
   } catch (err) {
     console.error("[ADMIN][ERROR] submitEodReport:", err.message);
@@ -51,13 +51,13 @@ export async function uploadScreenshot(file) {
     const formData = new FormData();
     formData.append("file", file);
 
-    const res = await fetch(`${API}/api/eod/screenshot`, {
+    const res = await fetch(`${getServerApi()}/api/eod/screenshot`, {
       method: "POST",
       headers: await authHeaders(),
       body: formData,
     });
 
-    const result = await res.json();
+    const result = await readApiJson(res);
     return result;
   } catch (err) {
     console.error("[ADMIN][ERROR] uploadScreenshot:", err.message);
@@ -71,11 +71,11 @@ export async function getEodReports({ date, team } = {}) {
     if (date) params.set("date", date);
     if (team) params.set("team", team);
 
-    const res = await fetch(`${API}/api/eod?${params.toString()}`, {
+    const res = await fetch(`${getServerApi()}/api/eod?${params.toString()}`, {
       headers: await authHeaders(),
     });
 
-    const result = await res.json();
+    const result = await readApiJson(res);
     return result;
   } catch (err) {
     console.error("[ADMIN][ERROR] getEodReports:", err.message);
@@ -90,11 +90,11 @@ export async function getEodHistory({ startDate, endDate, team } = {}) {
     if (endDate) params.set("endDate", endDate);
     if (team) params.set("team", team);
 
-    const res = await fetch(`${API}/api/eod/history?${params.toString()}`, {
+    const res = await fetch(`${getServerApi()}/api/eod/history?${params.toString()}`, {
       headers: await authHeaders(),
     });
 
-    const result = await res.json();
+    const result = await readApiJson(res);
     return result;
   } catch (err) {
     console.error("[ADMIN][ERROR] getEodHistory:", err.message);
@@ -109,11 +109,11 @@ export async function getEodAnalytics({ startDate, endDate, team } = {}) {
     if (endDate) params.set("endDate", endDate);
     if (team) params.set("team", team);
 
-    const res = await fetch(`${API}/api/eod/analytics?${params.toString()}`, {
+    const res = await fetch(`${getServerApi()}/api/eod/analytics?${params.toString()}`, {
       headers: await authHeaders(),
     });
 
-    const result = await res.json();
+    const result = await readApiJson(res);
     return result;
   } catch (err) {
     console.error("[ADMIN][ERROR] getEodAnalytics:", err.message);
@@ -123,11 +123,11 @@ export async function getEodAnalytics({ startDate, endDate, team } = {}) {
 
 export async function getMyEodSubmissions() {
   try {
-    const res = await fetch(`${API}/api/eod/mine`, {
+    const res = await fetch(`${getServerApi()}/api/eod/mine`, {
       headers: await authHeaders(),
     });
 
-    const result = await res.json();
+    const result = await readApiJson(res);
     return result;
   } catch (err) {
     console.error("[ADMIN][ERROR] getMyEodSubmissions:", err.message);
@@ -137,13 +137,13 @@ export async function getMyEodSubmissions() {
 
 export async function triggerEodEmails({ date, userId }) {
   try {
-    const res = await fetch(`${API}/api/admin/eod/trigger`, {
+    const res = await fetch(`${getServerApi()}/api/admin/eod/trigger`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({ date, userId: userId || undefined }),
     });
 
-    const result = await res.json();
+    const result = await readApiJson(res);
     return result;
   } catch (err) {
     console.error("[ADMIN][ERROR] triggerEodEmails:", err.message);

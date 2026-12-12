@@ -18,7 +18,7 @@ export function corsHeaders(request) {
     "Access-Control-Allow-Headers":
       "Content-Type, Authorization, x-internal-key",
     "Access-Control-Allow-Credentials": "true",
-    "Access-Control-Expose-Headers": "Content-Disposition",
+    "Access-Control-Expose-Headers": "Content-Disposition, Retry-After, X-Request-Id",
     Vary: "Origin",
   };
 }

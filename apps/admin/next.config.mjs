@@ -9,15 +9,15 @@ const nextConfig = {
     },
   },
   async rewrites() {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
+    const apiUrl = (
+      process.env.INTERNAL_API_URL ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      "http://localhost:3000"
+    ).replace(/\/$/, "");
     return [
       {
         source: "/api/:path*",
         destination: `${apiUrl}/api/:path*`,
-      },
-      {
-        source: "/files/:path*",
-        destination: `${apiUrl}/api/files/:path*`,
       },
     ];
   },

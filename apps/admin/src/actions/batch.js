@@ -1,14 +1,14 @@
 "use server";
 
 import { revalidatePath, revalidateTag } from "next/cache";
-import { API } from "@/lib/api";
+import { getServerApi, readApiJson } from "@/lib/server-api";
 import { getAuthHeaders } from "@/lib/auth";
 
 export async function getBatches(courseName = "") {
   try {
     const url = courseName
-      ? `${API}/api/batches?courseName=${encodeURIComponent(courseName)}`
-      : `${API}/api/batches`;
+      ? `${getServerApi()}/api/batches?courseName=${encodeURIComponent(courseName)}`
+      : `${getServerApi()}/api/batches`;
     const res = await fetch(url, {
       headers: await getAuthHeaders(),
       next: {
@@ -22,7 +22,7 @@ export async function getBatches(courseName = "") {
       return [];
     }
 
-    return await res.json();
+    return await readApiJson(res);
   } catch (err) {
     console.error(
       "[ADMIN][ERROR] Network error fetching batches:",
@@ -34,13 +34,13 @@ export async function getBatches(courseName = "") {
 
 export async function createBatch(batchData) {
   try {
-    const res = await fetch(`${API}/api/batches`, {
+    const res = await fetch(`${getServerApi()}/api/batches`, {
       method: "POST",
       headers: await getAuthHeaders(),
       body: JSON.stringify(batchData),
     });
 
-    const data = await res.json();
+    const data = await readApiJson(res);
 
     if (!res.ok) {
       throw new Error(
@@ -61,13 +61,13 @@ export async function createBatch(batchData) {
 
 export async function assignStudentBatch(studentId, batchId, batchName) {
   try {
-    const res = await fetch(`${API}/api/students/${studentId}/batch`, {
+    const res = await fetch(`${getServerApi()}/api/students/${studentId}/batch`, {
       method: "PATCH",
       headers: await getAuthHeaders(),
       body: JSON.stringify({ batchId, batchName }),
     });
 
-    const data = await res.json();
+    const data = await readApiJson(res);
 
     if (!res.ok) {
       throw new Error(data.error || "Failed to assign batch to student");
@@ -87,13 +87,13 @@ export async function assignStudentBatch(studentId, batchId, batchName) {
 
 export async function updateBatchStatus(batchId, status) {
   try {
-    const res = await fetch(`${API}/api/batches/${batchId}`, {
+    const res = await fetch(`${getServerApi()}/api/batches/${batchId}`, {
       method: "PATCH",
       headers: await getAuthHeaders(),
       body: JSON.stringify({ status }),
     });
 
-    const data = await res.json();
+    const data = await readApiJson(res);
 
     if (!res.ok) {
       throw new Error(data.error || "Failed to update batch status");

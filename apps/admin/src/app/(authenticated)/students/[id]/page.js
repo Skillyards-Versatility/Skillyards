@@ -8,17 +8,17 @@ import { getBatches } from "@/actions/batch";
 
 export const dynamic = "force-dynamic";
 
-import { API } from "@/lib/api";
+import { getServerApi, readApiJson } from "@/lib/server-api";
 import { getAuthHeaders, getSession } from "@/lib/auth";
 
 async function getMegaData(id) {
   try {
-    const res = await fetch(`${API}/api/students/${id}`, {
+    const res = await fetch(`${getServerApi()}/api/students/${id}`, {
       headers: await getAuthHeaders(),
       cache: "no-store",
     });
     if (!res.ok) return null;
-    return res.json();
+    return readApiJson(res);
   } catch (err) {
     console.error("[ADMIN][ERROR] getMegaData:", err.message);
     return null;
