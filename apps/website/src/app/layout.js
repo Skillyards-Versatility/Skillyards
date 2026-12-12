@@ -1,4 +1,4 @@
-import { Inter, Playfair_Display } from "next/font/google";
+import localFont from "next/font/local";
 
 import "@/app/styles/globals.css";
 
@@ -16,16 +16,17 @@ import {
   websiteSchema,
 } from "@/lib/seo/schema/global";
 
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["600", "700"],
+const playfair = localFont({
+  src: "./fonts/PlayfairDisplay.woff2",
+  weight: "600 700",
   variable: "--font-playfair",
   display: "swap",
+  adjustFontFallback: "Times New Roman",
 });
 
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+const inter = localFont({
+  src: "./fonts/Inter.woff2",
+  weight: "400 800",
   variable: "--font-inter",
   display: "swap",
 });
