@@ -103,7 +103,7 @@ const BASE_DEMO_CADENCES = [
     channels: ["whatsapp", "sms", "call"],
     steps: [
       { stepNumber: 1, dayOffset: 0, channel: "whatsapp", title: "Batch 85% Full — 4 Seats Remaining Alert" },
-      { stepNumber: 2, dayOffset: 2, channel: "sms", title: "Zero Cost 10-Month EMI Digital Pre-Approval" },
+      { stepNumber: 2, dayOffset: 2, channel: "sms", title: "Early-Bird Cohort Tuition Fee Pass" },
       { stepNumber: 3, dayOffset: 4, channel: "call", title: "Direct Admissions Desk Call" },
     ],
     createdAt: new Date(Date.now() - 12 * 86400000).toISOString(),
@@ -146,8 +146,8 @@ const PREBUILT_RECIPES = [
     channels: ["whatsapp", "sms", "call"],
     steps: [
       { day: "Day 0", text: "WhatsApp: Batch 85% filled alert with remaining seat count" },
-      { day: "Day 1", text: "SMS: Fast-track instant EMI financing link" },
-      { day: "Day 2", text: "Direct Softphone Call from Admissions Director" },
+      { day: "Day 1", text: "SMS: Fast-track cohort seat lock link" },
+      { day: "Day 2", text: "Direct Follow-up from Admissions Director" },
     ],
   },
 ];

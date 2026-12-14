@@ -25,7 +25,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   Lightbulb,
-  PhoneCall,
   ShieldCheck,
   ChevronDown,
 } from "lucide-react";
@@ -519,7 +518,7 @@ export default function AnalyticsPage() {
               {data.summary?.feeCollectedPct}%
             </span>
             <span className="text-[11px] font-semibold text-[#5A6E71]">
-              Collected Upfront vs {data.summary?.balanceDuePct}% EMI
+              Collected Upfront vs {data.summary?.balanceDuePct}% Balance Due
             </span>
           </div>
           <p className="text-[10px] text-[#10b981] font-bold mt-2">

@@ -86,25 +86,6 @@ Let me know if you would like me to lock this scholarship for you today!
 Best,
 {{counsellor_name}}`,
   },
-  {
-    id: "fee_emi",
-    title: "Course Fee Structure & Flexible 0% EMI Schedule",
-    badge: "Financials",
-    icon: CreditCard,
-    subject: "Skillyards Course Fee Structure & Zero-Cost EMI Schedule",
-    body: `Hi {{candidate_name}},
-
-Here is the complete fee structure & flexible EMI breakdown for the {{course_name}} program:
-
-💰 Total Investment: ₹45,000 (Inclusive of all training, certification & LMS)
-💳 Zero-Cost EMI: ₹4,500/month across 10 months (0% interest, no processing fees)
-🔒 Secure Admissions Portal: https://admissions.skillyards.com/pay
-
-Let me know if you would like me to assist you with the digital EMI approval in 10 minutes!
-
-Regards,
-{{counsellor_name}} | Skillyards`,
-  },
 ];
 
 export function BulkOutreachModal({ isOpen, onClose, selectedLeads = [], onBatchComplete, currentUser }) {

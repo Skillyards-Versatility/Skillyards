@@ -13,7 +13,6 @@ import {
   Mail,
   Receipt,
   CreditCard,
-  Building,
   CheckCircle2,
   Clock,
   Sparkles,
@@ -21,15 +20,12 @@ import {
   ShieldCheck,
   Award,
   Users,
-  Banknote,
   Trophy,
   Layers,
-  Zap,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { EnrollStudentModal } from "@/components/admissions/EnrollStudentModal";
 import { StudentFeeReceiptModal } from "@/components/admissions/StudentFeeReceiptModal";
-import { RazorpayPaymentModal } from "@/components/payments/RazorpayPaymentModal";
 import CsvImportModal from "@/components/common/CsvImportModal";
 import { crmApi } from "@/lib/api";
 
@@ -78,10 +74,10 @@ const DEMO_ENROLLMENTS = [
     amountPaid: 5192,
     balanceDue: 46728,
     balanceDueDate: new Date(Date.now() + 25 * 3600000 * 24).toISOString().split("T")[0],
-    paymentMode: "emi",
-    paymentSchedule: "emi",
-    transactionRef: "NBFC-PROP-98214",
-    paymentStatus: "emi_active",
+    paymentMode: "net_banking",
+    paymentSchedule: "partial",
+    transactionRef: "IMPS-98214",
+    paymentStatus: "partial_paid",
     enrolledAt: new Date(Date.now() - 3600000 * 48).toISOString(),
   },
   {
@@ -104,7 +100,7 @@ const DEMO_ENROLLMENTS = [
     balanceDue: 20135,
     balanceDueDate: new Date(Date.now() + 18 * 3600000 * 24).toISOString().split("T")[0],
     paymentMode: "net_banking",
-    paymentSchedule: "installment",
+    paymentSchedule: "partial",
     transactionRef: "IMPS-8921849102",
     paymentStatus: "partial_paid",
     enrolledAt: new Date(Date.now() - 3600000 * 72).toISOString(),
@@ -153,10 +149,10 @@ const DEMO_ENROLLMENTS = [
     amountPaid: 4720,
     balanceDue: 42480,
     balanceDueDate: new Date(Date.now() + 20 * 3600000 * 24).toISOString().split("T")[0],
-    paymentMode: "emi",
-    paymentSchedule: "emi",
-    transactionRef: "LIQUI-LOAN-9842",
-    paymentStatus: "emi_active",
+    paymentMode: "upi",
+    paymentSchedule: "partial",
+    transactionRef: "UPI-9842",
+    paymentStatus: "partial_paid",
     enrolledAt: new Date(Date.now() - 3600000 * 120).toISOString(),
   },
 ];
@@ -164,7 +160,6 @@ const DEMO_ENROLLMENTS = [
 const PAYMENT_TABS = [
   { label: "All Enrollments", value: "" },
   { label: "Fully Paid", value: "fully_paid" },
-  { label: "0% EMI Active", value: "emi_active" },
   { label: "Balance Pending", value: "partial_paid" },
 ];
 
@@ -179,8 +174,6 @@ export default function AdmissionsPage() {
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
   const [selectedReceipt, setSelectedReceipt] = useState(null);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
-  const [isRazorpayModalOpen, setIsRazorpayModalOpen] = useState(false);
-  const [selectedForRazorpay, setSelectedForRazorpay] = useState(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   // Load enrollments from backend API with localStorage & demo fallbacks
@@ -244,14 +237,12 @@ export default function AdmissionsPage() {
     const totalGross = enrollments.reduce((acc, curr) => acc + (Number(curr.totalAmount) || 0), 0);
     const totalCollected = enrollments.reduce((acc, curr) => acc + (Number(curr.amountPaid) || 0), 0);
     const totalReceivables = enrollments.reduce((acc, curr) => acc + (Number(curr.balanceDue) || 0), 0);
-    const emiCount = enrollments.filter((e) => e.paymentStatus === "emi_active").length;
 
     return {
       totalCount,
       totalGross,
       totalCollected,
       totalReceivables,
-      emiCount,
     };
   }, [enrollments]);
 
@@ -320,7 +311,7 @@ export default function AdmissionsPage() {
             </span>
           </div>
           <p className="crm-page-subtitle">
-            Student enrollment ledger, fee receipts, tuition collection, and EMI disbursement tracking
+            Student enrollment ledger, fee receipts, and tuition collection tracking
           </p>
         </div>
 
@@ -333,15 +324,6 @@ export default function AdmissionsPage() {
             <Plus className="w-4 h-4 text-white" />
             <span>+ Enroll Student</span>
           </button>
-
-          <Link
-            href="/installments"
-            className="crm-btn-secondary shadow-xs !py-1.5 !px-3 text-xs flex items-center gap-1.5 font-bold !text-[#B07238] border-[rgba(176,114,56,0.3)] bg-white hover:bg-[#FAF6EE]"
-            title="Open Fee Installments & Dues Desk"
-          >
-            <Banknote className="w-3.5 h-3.5 text-[#B07238]" />
-            <span>Installments Desk</span>
-          </Link>
 
           <Link
             href="/incentives"
@@ -390,8 +372,8 @@ export default function AdmissionsPage() {
         </div>
       </div>
 
-      {/* 4 Financial & Enrollment KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 3 Financial & Enrollment KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Total Enrolled */}
         <div className="crm-metric-card p-4 rounded-2xl space-y-2">
           <div className="flex items-center justify-between">
@@ -440,26 +422,9 @@ export default function AdmissionsPage() {
             <span className="text-2xl font-bold font-mono text-[#B07238]">
               ₹{(metrics.totalReceivables / 100000).toFixed(2)}L
             </span>
-            <span className="text-[11px] font-bold text-[#B07238]">Installments due</span>
+            <span className="text-[11px] font-bold text-[#B07238]">Balance due</span>
           </div>
-          <p className="text-[10.5px] text-[#7E9396]">Under 30-day collection cycle</p>
-        </div>
-
-        {/* 0% EMI Disbursed */}
-        <div className="crm-metric-card p-4 rounded-2xl space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#5A6E71]">0% EMI Disbursals</span>
-            <div className="w-8 h-8 rounded-lg bg-[rgba(98,146,158,0.2)] flex items-center justify-center text-[#1C2527]">
-              <Building className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-bold font-mono text-[#1C2527]">
-              {metrics.emiCount} Plans
-            </span>
-            <span className="text-[11px] font-bold text-[#2E7559]">NBFC Approved</span>
-          </div>
-          <p className="text-[10.5px] text-[#7E9396]">Liquiloans & Propelld</p>
+          <p className="text-[10.5px] text-[#7E9396]">Pending tuition receivables</p>
         </div>
       </div>
 
@@ -522,7 +487,6 @@ export default function AdmissionsPage() {
                 {enrollments.map((item) => {
                   const initial = item.studentName?.charAt(0).toUpperCase() || "S";
                   const isFull = item.paymentStatus === "fully_paid";
-                  const isEmi = item.paymentStatus === "emi_active";
 
                   return (
                     <tr key={item.id} className="crm-tr group">
@@ -607,33 +571,16 @@ export default function AdmissionsPage() {
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
                             isFull
                               ? "bg-[#25D366]/15 border-[#25D366]/40 text-[#128C7E]"
-                              : isEmi
-                              ? "bg-[#D97706]/15 border-[#D97706]/40 text-[#D97706]"
                               : "bg-[#B07238]/15 border-[#B07238]/40 text-[#B07238]"
                           }`}
                         >
-                          {isFull ? "Fully Paid" : isEmi ? "0% EMI Active" : "Balance Due"}
+                          {isFull ? "Fully Paid" : "Balance Due"}
                         </span>
                       </td>
 
                       {/* Actions */}
                       <td className="crm-td text-right">
                         <div className="flex items-center justify-end gap-1.5">
-                          {item.balanceDue > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedForRazorpay(item);
-                                setIsRazorpayModalOpen(true);
-                              }}
-                              className="p-1.5 px-2.5 rounded-lg bg-gradient-to-r from-[#D97706] to-[#B45309] hover:from-[#B45309] hover:to-[#92400E] text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs border border-[#B45309]"
-                              title="Generate Razorpay Payment Link for Balance Due"
-                            >
-                              <Zap className="w-3.5 h-3.5 text-amber-200" />
-                              <span>Razorpay</span>
-                            </button>
-                          )}
-
                           <button
                             type="button"
                             onClick={() => handleOpenReceipt(item)}
@@ -653,19 +600,6 @@ export default function AdmissionsPage() {
           </div>
         )}
       </div>
-
-      {/* Razorpay Payment Modal */}
-      <RazorpayPaymentModal
-        isOpen={isRazorpayModalOpen}
-        onClose={() => {
-          setIsRazorpayModalOpen(false);
-          setSelectedForRazorpay(null);
-        }}
-        student={selectedForRazorpay}
-        onPaymentSuccess={() => {
-          fetchEnrollments();
-        }}
-      />
 
       {/* New Student Enrollment Modal */}
       <EnrollStudentModal
@@ -701,7 +635,7 @@ export default function AdmissionsPage() {
         ]}
         sampleRows={[
           ["Karan Johar", "+91 98100 55443", "karan.j@example.com", "Full Stack Web Development (MERN)", "53100", "53100", "upi"],
-          ["Neha Gupta", "+91 98200 66554", "neha.g@example.com", "Data Science & AI", "59000", "20000", "emi"],
+          ["Neha Gupta", "+91 98200 66554", "neha.g@example.com", "Data Science & AI", "59000", "20000", "upi"],
         ]}
         onImport={async ({ rows }) => {
           const now = Date.now();
@@ -715,7 +649,7 @@ export default function AdmissionsPage() {
             const balanceDue = Math.max(0, totalAmount - amountPaid);
             const baseFee = Math.round(totalAmount / 1.18);
             const gstAmount = totalAmount - baseFee;
-            const paymentStatus = balanceDue === 0 ? "fully_paid" : r.paymentMode === "emi" ? "emi_active" : "partial_paid";
+            const paymentStatus = balanceDue === 0 ? "fully_paid" : "partial_paid";
 
             const record = {
               id: `adm-csv-${now}-${i}`,
@@ -737,7 +671,7 @@ export default function AdmissionsPage() {
               balanceDue,
               balanceDueDate: balanceDue > 0 ? new Date(now + 14 * 86400000).toISOString().split("T")[0] : null,
               paymentMode: (r.paymentMode || "upi").toLowerCase(),
-              paymentSchedule: paymentStatus === "emi_active" ? "emi" : balanceDue === 0 ? "one_shot" : "partial",
+              paymentSchedule: balanceDue === 0 ? "one_shot" : "partial",
               transactionRef: `CSV-${String(now + i).slice(-6)}`,
               paymentStatus,
               enrolledAt: new Date(now - i * 1000).toISOString(),

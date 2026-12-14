@@ -348,15 +348,6 @@ export default function CohortsPage() {
             <span>Admissions Hub</span>
           </Link>
 
-          <Link
-            href="/installments"
-            className="crm-btn-secondary shadow-xs !py-1.5 !px-3 text-xs flex items-center gap-1.5 font-bold !text-[#B07238] border-[rgba(176,114,56,0.3)] bg-white hover:bg-[#FAF6EE]"
-            title="Open Fee Installments Desk"
-          >
-            <Banknote className="w-3.5 h-3.5 text-[#B07238]" />
-            <span>Installments Desk</span>
-          </Link>
-
           <button
             type="button"
             onClick={handleExportCSV}

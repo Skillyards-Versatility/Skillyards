@@ -30,6 +30,12 @@ import { MultiChannelOutreachModal } from "@/components/leads/MultiChannelOutrea
 import { EnrollInCadenceModal } from "@/components/cadences/EnrollInCadenceModal";
 import CsvImportModal from "@/components/common/CsvImportModal";
 import { calculateLeadPropensityScore } from "@/lib/leadIntelligence";
+import {
+  loadRoutingConfig,
+  saveRoutingConfig,
+  assignLeadWithConfig,
+  appendRoutingLogs,
+} from "@/lib/leadRoutingEngine";
 
 const STATUS_TABS = [
   { label: "All Leads", value: "" },
@@ -793,23 +799,6 @@ export default function LeadsDirectoryPage() {
                                 type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  startCall({
-                                    leadId: lead.id,
-                                    name: leadName,
-                                    phone: lead.normalizedPhone || lead.phone,
-                                    courseInterest: lead.enquiryCourse || "Admissions Consultation",
-                                  });
-                                }}
-                                title={`1-Click WebRTC Call to ${leadName} (${lead.normalizedPhone || lead.phone})`}
-                                className="p-1.5 rounded-lg bg-[#2E7559]/15 hover:bg-[#2E7559] text-[#1e5842] hover:text-white border border-[#2E7559]/35 hover:shadow-md hover:shadow-[#2E7559]/25 transition-all duration-150 active:scale-90 cursor-pointer shadow-xs inline-flex items-center justify-center group"
-                              >
-                                <Phone className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
                                   setOutreachLead(lead);
                                 }}
                                 title={`1-Click WhatsApp & Outreach to ${leadName}`}
@@ -1139,20 +1128,54 @@ export default function LeadsDirectoryPage() {
           ["Meera Krishnan", "+91 98234 56789", "meera.k@example.com", "Data Science & AI", "contacted", "Rahul Sharma"],
         ]}
         onImport={async ({ rows, skipDuplicates }) => {
-          try {
-            const res = await crmApi.importLeads({ leads: rows, skipDuplicates });
-            await fetchLeads();
-            showToast(`Imported ${res?.importedCount ?? rows.length} leads into CRM!`);
+          let activeRoutingConfig = loadRoutingConfig();
+          const routingAuditLogs = [];
+
+          const routedRows = rows.map((row, idx) => {
+            const explicitAssignee = String(row.assignedToUserName || "").trim();
+            if (explicitAssignee) {
+              return { ...row, _assignedUserId: user?.id || "user-1", _assignedUserName: explicitAssignee };
+            }
+            const { assignment, updatedConfig } = assignLeadWithConfig(
+              { fullName: row.fullName, enquiryCourse: row.enquiryCourse },
+              activeRoutingConfig
+            );
+            activeRoutingConfig = updatedConfig;
+            routingAuditLogs.push({
+              id: `log-csv-${Date.now()}-${idx}`,
+              type: "LEAD_AUTO_ROUTED",
+              leadName: row.fullName,
+              course: row.enquiryCourse || "Full Stack Web Development",
+              fromRep: "CSV Bulk Import",
+              toRep: assignment.assignedToUserName,
+              reason: assignment.ruleLabel,
+              timestamp: new Date().toISOString(),
+            });
             return {
-              importedCount: res?.importedCount ?? rows.length,
+              ...row,
+              assignedToUserId: assignment.assignedToUserId,
+              _assignedUserId: assignment.assignedToUserId,
+              _assignedUserName: assignment.assignedToUserName,
+            };
+          });
+
+          saveRoutingConfig(activeRoutingConfig);
+          appendRoutingLogs(routingAuditLogs);
+
+          try {
+            const res = await crmApi.importLeads({ leads: routedRows, skipDuplicates });
+            await fetchLeads();
+            showToast(`Imported & auto-routed ${res?.importedCount ?? routedRows.length} leads!`);
+            return {
+              importedCount: res?.importedCount ?? routedRows.length,
               skippedCount: res?.skippedCount ?? 0,
               failedCount: res?.failedCount ?? 0,
-              modeLabel: "Synced to Live PostgreSQL Database",
+              modeLabel: "Auto-Routed & Synced to Live PostgreSQL Database",
             };
           } catch (_) {
             const now = Date.now();
             const allowedStatuses = new Set(["new", "contacted", "follow_up", "counselling_scheduled", "qualified", "converted", "lost"]);
-            const newCustomLeads = rows.map((row, idx) => {
+            const newCustomLeads = routedRows.map((row, idx) => {
               const rawStatus = String(row.status || "new").toLowerCase().replace(/\s+/g, "_");
               return {
                 id: `lead-csv-${now}-${idx}`,
@@ -1160,8 +1183,8 @@ export default function LeadsDirectoryPage() {
                 normalizedPhone: row.phone,
                 normalizedEmail: row.email || "",
                 status: allowedStatuses.has(rawStatus) ? rawStatus : "new",
-                assignedToUserName: row.assignedToUserName || user?.name || "Unassigned",
-                assignedToUserId: user?.id || "user-1",
+                assignedToUserName: row._assignedUserName || user?.name || "Unassigned",
+                assignedToUserId: row._assignedUserId || user?.id || "user-1",
                 createdAt: new Date(now - idx * 1000).toISOString(),
                 enquiryCourse: row.enquiryCourse || "Full Stack Web Development",
               };
@@ -1172,17 +1195,18 @@ export default function LeadsDirectoryPage() {
                 "skillyards_custom_leads",
                 JSON.stringify([...newCustomLeads, ...(Array.isArray(existing) ? existing : [])])
               );
+              window.dispatchEvent(new Event("skillyards-crm-alerts-updated"));
             } catch (e) {
               console.warn("Failed to persist leads locally:", e);
             }
             await fetchLeads();
-            showToast(`Imported ${newCustomLeads.length} leads into local pipeline!`);
+            showToast(`Imported & auto-routed ${newCustomLeads.length} leads via Routing Engine!`);
             return {
               importedCount: newCustomLeads.length,
               skippedCount: 0,
               failedCount: 0,
-              modeLabel: "Saved to Local Pipeline (Offline Mode)",
-              note: "Backend API offline — rows stored in browser localStorage",
+              modeLabel: "Auto-Routed & Saved to Local Pipeline (Offline Mode)",
+              note: `Assigned via ${activeRoutingConfig.mode} rules & Round-Robin queue`,
             };
           }
         }}

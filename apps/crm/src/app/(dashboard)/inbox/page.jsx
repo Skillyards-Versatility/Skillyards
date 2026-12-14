@@ -29,10 +29,8 @@ import {
   ChevronLeft,
   X,
   ShieldCheck,
-  PhoneCall,
   Copy,
 } from "lucide-react";
-import { useTelephony } from "@/context/TelephonyContext";
 import { useAuth } from "@/context/AuthContext";
 import { crmApi } from "@/lib/api";
 import { getStatusBadgeClass, formatStatusLabel } from "@/lib/status";
@@ -56,12 +54,6 @@ const QUICK_TEMPLATES = [
     label: "30% Merit Scholarship 🏷️",
     channel: "whatsapp",
     content: "Congratulations {{name}}! 🎉 You have qualified for the Skillyards Academic Merit Scholarship with up to 30% tuition waiver (Code: SKILL30). This offer is valid for the next 48 hours for the upcoming cohort.",
-  },
-  {
-    id: "emi",
-    label: "0% EMI Schedule 💳",
-    channel: "whatsapp",
-    content: "Hi {{name}}, we offer flexible 0% interest 10-month EMI options with zero down-payment lock. You can view your customized payment breakdown here: https://portal.skillyards.com/emi/calculator.",
   },
   {
     id: "timings",
@@ -278,7 +270,6 @@ const INITIAL_MESSAGES_MAP = {
 };
 
 export default function OmnichannelInboxPage() {
-  const { startCall } = useTelephony();
   const { user: currentUser } = useAuth();
 
   const [isMounted, setIsMounted] = useState(false);
@@ -467,16 +458,6 @@ export default function OmnichannelInboxPage() {
     setTimeout(() => setCopiedPhone(false), 2000);
   };
 
-  // Direct Softphone Call Trigger
-  const handleCall = () => {
-    if (!activeThread) return;
-    startCall(activeThread.candidatePhone, {
-      name: activeThread.candidateName,
-      id: activeThread.id,
-      course: activeThread.courseName,
-    });
-  };
-
   // Change Lead Status directly from Inbox
   const handleChangeStatus = async (newStatus) => {
     setThreads((prev) =>
@@ -538,12 +519,12 @@ export default function OmnichannelInboxPage() {
         {/* Financial & Tuition Ledger Snippet */}
         <div className="p-3.5 bg-white rounded-2xl border border-[rgba(71,86,87,0.16)] space-y-2 shadow-xs text-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase font-bold text-[#7E939A]">Tuition Dues Status</span>
+            <span className="text-[10px] uppercase font-bold text-[#7E939A]">Tuition Fee Status</span>
             <Link
-              href="/installments"
+              href="/admissions"
               className="text-[10.5px] font-bold text-[#D97706] hover:underline flex items-center gap-0.5"
             >
-              <span>Ledger</span>
+              <span>Admissions</span>
               <ArrowUpRight className="w-3 h-3" />
             </Link>
           </div>
@@ -823,15 +804,6 @@ export default function OmnichannelInboxPage() {
 
               {/* Action Buttons */}
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <button
-                  onClick={handleCall}
-                  className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#2E7559] hover:bg-[#256149] text-white text-xs font-bold transition-all shadow-xs"
-                  title="Initiate softphone call"
-                >
-                  <Phone className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Call</span>
-                </button>
-
                 <a
                   href={`https://wa.me/${(() => {
                     const c = (activeThread.candidatePhone || "").replace(/[^0-9]/g, "");

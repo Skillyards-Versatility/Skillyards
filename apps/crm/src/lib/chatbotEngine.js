@@ -44,14 +44,6 @@ export const PAGE_CONTEXT_MAP = {
       "How to print official fee receipt?",
     ],
   },
-  "/installments": {
-    label: "Fee Installments & EMI",
-    prompts: [
-      "How does overdue aging work?",
-      "Give WhatsApp overdue fee reminder",
-      "How to generate Razorpay UPI link?",
-    ],
-  },
   "/inbox": {
     label: "Omnichannel Inbox",
     prompts: [
@@ -88,9 +80,9 @@ export function getPageContext(pathname = "/") {
     PAGE_CONTEXT_MAP[matchedKey] || {
       label: "SkillYards CRM",
       prompts: [
-        "Open Fee Installments & EMI",
+        "Open Lead Routing & SLA",
         "How to enroll a new student?",
-        "Give 0% EMI WhatsApp pitch",
+        "Give WhatsApp pitch script",
         "Explain EOD counselling relief",
       ],
     }
@@ -108,42 +100,29 @@ export function buildCrmChatbotReply(message = "", { pathname = "/", liveStats =
     : "";
 
   // 1. Live stats / overview / summary
-  if (/(stat|summary|overview|kitne|total|report|dashboard|aaj|status|kya chal)/.test(q) && !/(emi|fee|installment|cac|mom|eod)/.test(q)) {
+  if (/(stat|summary|overview|kitne|total|report|dashboard|aaj|status|kya chal)/.test(q) && !/(fee|cac|mom|eod)/.test(q)) {
     return {
       reply:
-        `Here is your **SkillYards CRM Operations Summary**:${statsLine || "\n• Open **Executive Analytics** for funnel drop-offs, CAC, ROAS, and cohort fill rates.\n• Open **Leads Pipeline** for new inquiries and AI propensity scores.\n• Open **Fee Installments** to check overdue dues."}\n\nWhich desk would you like to jump into?`,
+        `Here is your **SkillYards CRM Operations Summary**:${statsLine || "\n• Open **Executive Analytics** for funnel drop-offs, CAC, ROAS, and cohort fill rates.\n• Open **Leads Pipeline** for new inquiries and AI propensity scores.\n• Open **Admissions & Fees** to check student enrollments."}\n\nWhich desk would you like to jump into?`,
       actions: [
         { label: "Executive MIS", href: "/analytics" },
         { label: "Leads Pipeline", href: "/leads" },
-        { label: "Installments Desk", href: "/installments" },
+        { label: "Admissions Desk", href: "/admissions" },
       ],
-      suggestions: ["Check overdue fees", "Explain admissions funnel", "Give WhatsApp follow-up script"],
+      suggestions: ["Explain admissions funnel", "Give WhatsApp follow-up script"],
     };
   }
 
   // 2. Admissions & Student Enrollment
-  if (/(enroll|admission|gst|scholarship|receipt|student id|convert)/.test(q)) {
+  if (/(enroll|admission|gst|scholarship|receipt|student id|convert|fee|fees)/.test(q)) {
     return {
       reply:
-        `**Admissions & Enrollment Workflow:**\n• Click **+ Enroll Student** on \`/admissions\` (or directly from a Lead profile).\n• Select **Course** (e.g., MERN ₹45,000, Data Science ₹55,000), **Cohort Batch**, and **Scholarship** (\`EARLY-10\`, \`SKY-MERIT-15\`, \`WOMEN-TECH-20\`).\n• Toggle **18% GST** and pick a plan: **100% Full**, **2-Part Installment (50%)**, or **0% 10-Month EMI (10% advance)**.\n• Submitting generates a **Student ID (\`SKY-2026-XXXX\`)**, marks the lead **Converted**, and opens the printable **Official Fee Receipt**.`,
+        `**Admissions & Enrollment Workflow:**\n• Click **+ Enroll Student** on \`/admissions\` (or directly from a Lead profile).\n• Select **Course** (e.g., MERN ₹45,000, Data Science ₹55,000), **Cohort Batch**, and **Scholarship** (\`EARLY-10\`, \`SKY-MERIT-15\`, \`WOMEN-TECH-20\`).\n• Toggle **18% GST** and pick a plan: **100% Full** or **Partial / Split Payment**.\n• Submitting generates a **Student ID (\`SKY-2026-XXXX\`)**, marks the lead **Converted**, and opens the printable **Official Fee Receipt**.`,
       actions: [
         { label: "Open Admissions Desk", href: "/admissions" },
         { label: "Open Academic Batches", href: "/cohorts" },
       ],
-      suggestions: ["How does 0% EMI work?", "How to collect pending balance?", "Open Installments Desk"],
-    };
-  }
-
-  // 3. Fee Installments, Overdue Aging & Razorpay
-  if (/(installment|emi|overdue|due|razorpay|upi|qr|collect|receivable|balance|fee|fees)/.test(q)) {
-    return {
-      reply:
-        `**Fee Installments, Aging & Razorpay Recovery:**\n• **Dynamic Aging:** Due date \`< today\` = **Overdue** (red), within \`7 days\` = **Due Soon**, \`> 7 days\` = **Upcoming**.\n• **⚡ Razorpay:** Generates a \`rzp.io\` link + scannable UPI QR code with 1-click WhatsApp/SMS share and webhook test mode.\n• **💬 Remind:** Sends pre-filled WhatsApp/SMS/Email alerts with UPI deep link (\`upcoming_3days\`, \`due_today\`, \`overdue_notice\`, \`emi_monthly\`).\n• **🧾 Collect:** Records full or partial payment (\`UPI\`, \`NEFT\`, \`Card\`, \`Cash\`, \`NBFC\`) and generates an instant PDF/WhatsApp receipt.`,
-      actions: [
-        { label: "Open Installments Desk", href: "/installments" },
-        { label: "Open Admissions Ledger", href: "/admissions" },
-      ],
-      suggestions: ["Give overdue fee WhatsApp message", "Give 0% EMI pitch script", "Explain Blended CAC"],
+      suggestions: ["Open Admissions Desk", "Explain Blended CAC"],
     };
   }
 
@@ -163,10 +142,10 @@ export function buildCrmChatbotReply(message = "", { pathname = "/", liveStats =
   // 5. WhatsApp Pitch / Sales Scripts / Templates / Macros
   if (/(pitch|script|template|macro|message|whatsapp|brochure|copy|draft|reply)/.test(q)) {
     const sampleScript =
-      "Hi [Student Name]! 🚀 Welcome to Skillyards. With our 80:20 practical program, you build 15+ live projects and get 100% placement assistance. Flexible 0% EMI starts at ~₹4,500/mo with up to 15% Merit Scholarship (Code: SKY-MERIT-15). Would you like to book your free 1-on-1 demo class today?";
+      "Hi [Student Name]! 🚀 Welcome to Skillyards. With our 80:20 practical program, you build 15+ live projects and get 100% placement assistance. Up to 15% Merit Scholarship (Code: SKY-MERIT-15) is available for upcoming cohorts. Would you like to book your free 1-on-1 demo class today?";
     return {
       reply:
-        `**Ready-to-Use Counsellor WhatsApp Pitch:**\n"${sampleScript}"\n\n💡 You can also use **1-Click Quick Macros** (\`Brochure\`, \`1-on-1 Counselling\`, \`30% Merit Scholarship\`, \`0% EMI Schedule\`, \`Class Timings\`) inside **Omnichannel Inbox**.`,
+        `**Ready-to-Use Counsellor WhatsApp Pitch:**\n"${sampleScript}"\n\n💡 You can also use **1-Click Quick Macros** (\`Brochure\`, \`1-on-1 Counselling\`, \`30% Merit Scholarship\`, \`Class Timings\`) inside **Omnichannel Inbox**.`,
       copyText: sampleScript,
       actions: [
         { label: "Open Omnichannel Inbox", href: "/inbox" },
@@ -205,7 +184,7 @@ export function buildCrmChatbotReply(message = "", { pathname = "/", liveStats =
         { label: "Open Executive Analytics", href: "/analytics" },
         { label: "Open Academic Batches", href: "/cohorts" },
       ],
-      suggestions: ["How to export MIS CSV?", "Check Fee Installments"],
+      suggestions: ["How to export MIS CSV?", "Open Lead Routing & SLA"],
     };
   }
 
@@ -227,11 +206,11 @@ export function buildCrmChatbotReply(message = "", { pathname = "/", liveStats =
   const pageCtx = getPageContext(pathname);
   return {
     reply:
-      `Namaste! Main **SkillYards CRM Copilot** hoon (currently viewing **${pageCtx.label}**).${statsLine}\n\nAap mujhse pooch sakte hain:\n• **Admissions & Fees:** Student enroll, GST/Scholarship, 0% EMI, Razorpay links\n• **Installments & Recovery:** Overdue aging, WhatsApp reminders, receipts\n• **Counselling & EOD:** Session booking, reschedule, -15 dial target relief\n• **Scripts & Navigation:** Ready-to-copy WhatsApp pitches ya kisi bhi page par quick jump`,
+      `Namaste! Main **SkillYards CRM Copilot** hoon (currently viewing **${pageCtx.label}**).${statsLine}\n\nAap mujhse pooch sakte hain:\n• **Admissions & Fees:** Student enroll, GST/Scholarship, Fee Receipts\n• **Lead Routing & SLA:** Round-Robin, Course rules, Unattended SLA timer\n• **Counselling & EOD:** Session booking, reschedule, -15 dial target relief\n• **Scripts & Navigation:** Ready-to-copy WhatsApp pitches ya kisi bhi page par quick jump`,
     actions: [
       { label: "Leads", href: "/leads" },
+      { label: "Lead Routing", href: "/routing" },
       { label: "Counselling", href: "/counselling" },
-      { label: "Installments", href: "/installments" },
       { label: "Analytics MIS", href: "/analytics" },
     ],
     suggestions: pageCtx.prompts,

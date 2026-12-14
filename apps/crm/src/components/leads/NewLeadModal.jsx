@@ -3,11 +3,18 @@
 import React, { useState } from "react";
 import { X, Loader2 } from "lucide-react";
 import { crmApi } from "@/lib/api";
+import {
+  loadRoutingConfig,
+  saveRoutingConfig,
+  assignLeadWithConfig,
+  appendRoutingLogs,
+} from "@/lib/leadRoutingEngine";
 
 export function NewLeadModal({ isOpen, onClose, onSuccess }) {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [enquiryCourse, setEnquiryCourse] = useState("Full Stack Web Development (MERN)");
   const [status, setStatus] = useState("new");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -19,12 +26,36 @@ export function NewLeadModal({ isOpen, onClose, onSuccess }) {
     setError(null);
     setLoading(true);
 
+    const routingConfig = loadRoutingConfig();
+    const { assignment, updatedConfig } = assignLeadWithConfig(
+      { fullName, enquiryCourse },
+      routingConfig
+    );
+
+    const persistRoutingAudit = () => {
+      saveRoutingConfig(updatedConfig);
+      appendRoutingLogs([
+        {
+          id: `log-new-${Date.now()}`,
+          type: "LEAD_AUTO_ROUTED",
+          leadName: fullName,
+          course: enquiryCourse,
+          fromRep: "New Lead Form",
+          toRep: assignment.assignedToUserName,
+          reason: assignment.ruleLabel,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+    };
+
     try {
       const res = await crmApi.createLead({
         fullName,
         phone,
         email,
         status,
+        enquiryCourse,
+        assignedToUserId: assignment.assignedToUserId,
       });
       const created = res?.data || {
         id: `lead-${Date.now()}`,
@@ -34,8 +65,12 @@ export function NewLeadModal({ isOpen, onClose, onSuccess }) {
         email,
         normalizedEmail: email,
         status,
+        enquiryCourse,
+        assignedToUserId: assignment.assignedToUserId,
+        assignedToUserName: assignment.assignedToUserName,
         createdAt: new Date().toISOString(),
       };
+      persistRoutingAudit();
       if (typeof window !== "undefined") {
         try {
           const stored = JSON.parse(localStorage.getItem("skillyards_custom_leads") || "[]");
@@ -45,6 +80,7 @@ export function NewLeadModal({ isOpen, onClose, onSuccess }) {
       onSuccess?.(created);
     } catch (err) {
       console.warn("Backend unavailable, registering lead in offline demo storage:", err.message);
+      persistRoutingAudit();
       const fallbackLead = {
         id: `lead-demo-${Date.now()}`,
         fullName,
@@ -53,7 +89,9 @@ export function NewLeadModal({ isOpen, onClose, onSuccess }) {
         email: email || `${fullName.toLowerCase().replace(/\s+/g, ".")}@example.com`,
         normalizedEmail: email || `${fullName.toLowerCase().replace(/\s+/g, ".")}@example.com`,
         status,
-        assignedToUserName: "Priya Patel",
+        enquiryCourse,
+        assignedToUserId: assignment.assignedToUserId,
+        assignedToUserName: assignment.assignedToUserName,
         createdAt: new Date().toISOString(),
       };
       if (typeof window !== "undefined") {
@@ -138,6 +176,23 @@ export function NewLeadModal({ isOpen, onClose, onSuccess }) {
                 placeholder="rahul@example.com"
                 className="crm-input"
               />
+            </div>
+
+            <div>
+              <label className="crm-label font-bold text-[#1C2527]">
+                Course Interest (Auto-Routed)
+              </label>
+              <select
+                value={enquiryCourse}
+                onChange={(e) => setEnquiryCourse(e.target.value)}
+                className="crm-select"
+              >
+                <option value="Full Stack Web Development (MERN)">Full Stack Web Development (MERN)</option>
+                <option value="Data Science & Applied AI">Data Science & Applied AI</option>
+                <option value="UI/UX & Product Design">UI/UX & Product Design</option>
+                <option value="Cloud & DevOps Engineering">Cloud & DevOps Engineering</option>
+                <option value="General Tech Career">General Tech Career (Round-Robin)</option>
+              </select>
             </div>
 
             <div>

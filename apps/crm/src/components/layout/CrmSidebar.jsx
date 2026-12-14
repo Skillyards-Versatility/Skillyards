@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
-  PhoneCall,
   CalendarClock,
   GraduationCap,
   FileSpreadsheet,
@@ -20,11 +19,11 @@ import {
   Award,
   Layers,
   Workflow,
-  Banknote,
   MessageSquare,
   Target,
   Trophy,
   BarChart3,
+  GitBranch,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
@@ -33,14 +32,14 @@ const NAV_ITEMS = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
   { label: "Executive Analytics", href: "/analytics", icon: BarChart3, badge: "MIS", hasSubmenu: true },
   { label: "Leads", href: "/leads", icon: Users, badge: "9", hasSubmenu: true },
+  { label: "Lead Routing & SLA", href: "/routing", icon: GitBranch, badge: "Auto", hasSubmenu: true },
   { label: "Marketing Campaigns", href: "/campaigns", icon: Target, hasSubmenu: true },
   { label: "Duplicate Reviews", href: "/duplicates", icon: CopyCheck, badge: "1" },
-  { label: "Call Queue", href: "/queue", icon: PhoneCall },
+  { label: "Call Queue", href: "/queue", icon: Users },
   { label: "Follow-ups", href: "/follow-ups", icon: CalendarClock },
   { label: "Omnichannel Inbox", href: "/inbox", icon: MessageSquare, badge: "3", hasSubmenu: true },
   { label: "Counselling", href: "/counselling", icon: GraduationCap, hasSubmenu: true },
   { label: "Admissions & Fees", href: "/admissions", icon: Award, hasSubmenu: true },
-  { label: "Fee Installments", href: "/installments", icon: Banknote },
   { label: "Sales Incentives", href: "/incentives", icon: Trophy },
   { label: "Academic Batches", href: "/cohorts", icon: Layers, hasSubmenu: true },
   { label: "Drip Cadences", href: "/cadences", icon: Workflow, hasSubmenu: true },
@@ -82,6 +81,16 @@ const SECTION_DETAILS = {
       { label: "Qualified Prospects", href: "/leads?status=qualified", count: 4 },
       { label: "Converted / Closed", href: "/leads?status=converted" },
       { label: "Cold / Lost", href: "/leads?status=lost" },
+    ],
+  },
+  "/routing": {
+    title: "Auto Lead Routing",
+    category: "Distribution & SLA",
+    items: [
+      { label: "Course & Round-Robin Rules", href: "/routing" },
+      { label: "Rep Capacity Caps", href: "/routing?tab=capacity" },
+      { label: "SLA Timer & Escalations", href: "/routing?tab=sla" },
+      { label: "Leads Pipeline", href: "/leads" },
     ],
   },
   "/campaigns": {
@@ -146,18 +155,6 @@ const SECTION_DETAILS = {
     items: [
       { label: "Enrolled Students", href: "/admissions" },
       { label: "Tuition Collections", href: "/admissions?tab=collections" },
-      { label: "0% EMI Loan Approvals", href: "/admissions?tab=emi" },
-      { label: "Pending Receivables", href: "/installments" },
-    ],
-  },
-  "/installments": {
-    title: "Fee Installments Desk",
-    category: "Financials & Receivables",
-    items: [
-      { label: "Receivables Ledger", href: "/installments" },
-      { label: "Overdue Alerts", href: "/installments?filter=overdue" },
-      { label: "Upcoming 30 Days", href: "/installments?filter=upcoming" },
-      { label: "Admissions Hub", href: "/admissions" },
     ],
   },
   "/incentives": {

@@ -16,7 +16,6 @@ import {
   Send,
   Loader2,
   RefreshCw,
-  PhoneCall,
   CheckCircle2,
   AlertCircle,
   MessageSquare,
@@ -31,18 +30,14 @@ import {
   Smartphone,
   Award,
   Receipt,
-  Banknote,
   ArrowUpRight,
-  Zap,
 } from "lucide-react";
 import { crmApi } from "@/lib/api";
 import { getStatusBadgeClass, formatStatusLabel } from "@/lib/status";
-import { useTelephony } from "@/context/TelephonyContext";
 import { useAuth } from "@/context/AuthContext";
 import { MultiChannelOutreachModal } from "@/components/leads/MultiChannelOutreachModal";
 import { EnrollStudentModal } from "@/components/admissions/EnrollStudentModal";
 import { StudentFeeReceiptModal } from "@/components/admissions/StudentFeeReceiptModal";
-import { RazorpayPaymentModal } from "@/components/payments/RazorpayPaymentModal";
 import { CallRecordingAudioPlayer } from "@/components/leads/CallRecordingAudioPlayer";
 import { calculateLeadPropensityScore, generateAiCallSummary } from "@/lib/leadIntelligence";
 
@@ -72,7 +67,6 @@ export default function LeadDetailPage() {
   const params = useParams();
   const id = params?.id;
   const router = useRouter();
-  const { startCall } = useTelephony();
   const { user } = useAuth();
 
   const [lead, setLead] = useState(null);
@@ -80,7 +74,6 @@ export default function LeadDetailPage() {
   const [isOutreachModalOpen, setIsOutreachModalOpen] = useState(false);
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
-  const [isRazorpayModalOpen, setIsRazorpayModalOpen] = useState(false);
   const [activeEnrollment, setActiveEnrollment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -512,17 +505,6 @@ export default function LeadDetailPage() {
 
         {/* Header Quick Actions */}
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Enroll Student Action */}
-          <button
-            type="button"
-            onClick={() => setIsRazorpayModalOpen(true)}
-            className="crm-btn-primary !bg-gradient-to-r !from-[#D97706] !to-[#F59E0B] hover:!from-[#B45309] hover:!to-[#D97706] text-white shadow-xs cursor-pointer flex items-center gap-1.5 font-bold"
-            title="Generate official Razorpay checkout link for Seat Reservation Token Fee"
-          >
-            <Zap className="w-3.5 h-3.5" />
-            <span>Collect Token Fee</span>
-          </button>
-
           <button
             type="button"
             onClick={() => setIsEnrollModalOpen(true)}
@@ -569,25 +551,6 @@ export default function LeadDetailPage() {
             <span>{copied ? "Copied" : "Copy Contact"}</span>
           </button>
 
-          {lead.normalizedPhone && (
-            <button
-              type="button"
-              onClick={() =>
-                startCall({
-                  leadId: lead.id,
-                  name: lead.fullName,
-                  phone: lead.normalizedPhone,
-                  courseInterest: lead.enquiryCourse || "Course Consultation",
-                })
-              }
-              className="crm-btn-call shadow-xs cursor-pointer"
-              title="Launch In-App Telecalling Softphone"
-            >
-              <Phone className="w-3.5 h-3.5" />
-              <span>Call ({lead.normalizedPhone})</span>
-            </button>
-          )}
-
           {lead.normalizedEmail && (
             <a
               href={`mailto:${lead.normalizedEmail}`}
@@ -617,7 +580,7 @@ export default function LeadDetailPage() {
             <div className="flex items-center justify-between border-b border-[rgba(71,86,87,0.14)] pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[#D97706]/12 border border-[#D97706]/25 text-[#D97706] flex items-center justify-center shadow-xs">
-                  <PhoneCall className="w-4 h-4" />
+                  <FileText className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-[#1C2527]">Log Call & Contact Activity</h3>
@@ -956,7 +919,7 @@ export default function LeadDetailPage() {
                               </div>
                             )}
 
-                            {/* Payment / Installment Collection Details */}
+                            {/* Payment Collection Details */}
                             {isPayment && item.notes && (
                               <div className="bg-[#FAF6EE] p-3 rounded-lg border border-[rgba(46,117,89,0.35)] space-y-2 mt-1 text-[#1C2527] text-[11px]">
                                 <div className="flex items-center justify-between">
@@ -964,10 +927,10 @@ export default function LeadDetailPage() {
                                     Tuition Fee Collected
                                   </span>
                                   <Link
-                                    href="/installments"
+                                    href="/admissions"
                                     className="text-[10.5px] font-bold text-[#D97706] hover:underline flex items-center gap-1"
                                   >
-                                    <span>Installments Desk</span>
+                                    <span>Admissions Desk</span>
                                     <ArrowUpRight className="w-3 h-3" />
                                   </Link>
                                 </div>
@@ -985,10 +948,10 @@ export default function LeadDetailPage() {
                                     Payment Reminder Dispatched
                                   </span>
                                   <Link
-                                    href="/installments"
+                                    href="/admissions"
                                     className="text-[10.5px] font-bold text-[#D97706] hover:underline flex items-center gap-1"
                                   >
-                                    <span>Review Dues</span>
+                                    <span>Review Admissions</span>
                                     <ArrowUpRight className="w-3 h-3" />
                                   </Link>
                                 </div>
@@ -1444,16 +1407,6 @@ export default function LeadDetailPage() {
         isOpen={isReceiptModalOpen}
         onClose={() => setIsReceiptModalOpen(false)}
         enrollment={activeEnrollment}
-      />
-
-      {/* Razorpay Token Fee Modal */}
-      <RazorpayPaymentModal
-        isOpen={isRazorpayModalOpen}
-        onClose={() => setIsRazorpayModalOpen(false)}
-        lead={lead}
-        onPaymentSuccess={() => {
-          fetchLeadDetails();
-        }}
       />
     </div>
   );

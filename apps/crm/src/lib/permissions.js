@@ -16,6 +16,7 @@ export const CRM_PERSONAS = [
       "/",
       "/analytics",
       "/leads",
+      "/routing",
       "/campaigns",
       "/duplicates",
       "/queue",
@@ -23,7 +24,6 @@ export const CRM_PERSONAS = [
       "/inbox",
       "/counselling",
       "/admissions",
-      "/installments",
       "/incentives",
       "/cohorts",
       "/cadences",
@@ -37,7 +37,7 @@ export const CRM_PERSONAS = [
     shortLabel: "Counsellor",
     crmRoles: ["counsellor"],
     sampleName: "Amit Kumar",
-    description: "Counselling bookings, admissions, installments & target relief",
+    description: "Counselling bookings, admissions & target relief",
     allowedRoutes: [
       "/",
       "/leads",
@@ -46,7 +46,6 @@ export const CRM_PERSONAS = [
       "/inbox",
       "/counselling",
       "/admissions",
-      "/installments",
       "/cohorts",
       "/eod",
     ],
@@ -128,9 +127,9 @@ export function getPermissionsForUser(user, crmRoles = []) {
     canAmendEod: isManager,
     canViewAllTeam: isManager,
     canBulkReassign: isManager,
+    canManageRouting: isManager,
     canManageCadences: isManager,
     canManageAdmissions: isManager || isCounsellor,
-    canManageInstallments: isManager || isCounsellor,
     canManageCohorts: isManager || isCounsellor,
   };
 }
