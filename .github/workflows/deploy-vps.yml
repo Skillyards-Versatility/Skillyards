@@ -76,6 +76,10 @@ jobs:
               pm2 reload skillyards-pdf
             fi
 
+            if echo "$CHANGED" | grep -q "^apps/ai-service/"; then
+              pm2 reload skillyards-ai
+            fi
+
       - name: Notify success on ntfy
         if: success()
         run: |
