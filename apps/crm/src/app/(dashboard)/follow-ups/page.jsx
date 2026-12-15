@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   CalendarClock,
   AlertTriangle,
@@ -85,6 +86,7 @@ const FALLBACK_FOLLOW_UPS_DATA = {
 };
 
 export default function FollowUpsPage() {
+  const searchParams = useSearchParams();
   const { user } = useAuth();
 
   const [loading, setLoading] = useState(true);
@@ -97,7 +99,17 @@ export default function FollowUpsPage() {
   });
 
   // Active filter tab: 'all' | 'dueToday' | 'overdue' | 'upcoming' | 'completed'
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState(() => {
+    const f = searchParams.get("filter");
+    return f && ["overdue", "dueToday", "upcoming", "completed"].includes(f) ? f : "all";
+  });
+
+  useEffect(() => {
+    const f = searchParams.get("filter");
+    setActiveTab(
+      f && ["overdue", "dueToday", "upcoming", "completed"].includes(f) ? f : "all"
+    );
+  }, [searchParams]);
 
   // Scope: 'my' | 'all'
   const [scope, setScope] = useState("my");

@@ -530,16 +530,18 @@ export default function AnalyticsPage() {
       {/* =========================================================================
           SECTION 2: MULTI-STAGE ADMISSIONS FUNNEL & BOTTLENECK DIAGNOSTICS (UI CHART)
           ========================================================================= */}
-      <PipelineFunnelChart
-        stages={data.funnel}
-        title="Full Multi-Stage Admissions Funnel (Conversion Drop-off Chart)"
-        subtitle="Interactive waterfall flow & 3D stepped funnel tracking exact volume drop-off at every milestone"
-      />
+      <div id="funnel" className="scroll-mt-20">
+        <PipelineFunnelChart
+          stages={data.funnel}
+          title="Full Multi-Stage Admissions Funnel (Conversion Drop-off Chart)"
+          subtitle="Interactive waterfall flow & 3D stepped funnel tracking exact volume drop-off at every milestone"
+        />
+      </div>
 
       {/* =========================================================================
           SECTION 3: COUNSELLOR LEADERBOARD & ATTAINMENT MATRIX
           ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div id="leaderboard" className="grid grid-cols-1 lg:grid-cols-12 gap-6 scroll-mt-20">
         {/* Left (7 Cols): Rep Leaderboard */}
         <div className="lg:col-span-7 p-5 rounded-2xl bg-white border border-[rgba(71,86,87,0.18)] shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-[rgba(71,86,87,0.12)]">

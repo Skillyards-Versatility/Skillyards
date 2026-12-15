@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Target,
   TrendingUp,
@@ -197,6 +198,7 @@ const INITIAL_CAMPAIGNS = [
 ];
 
 export default function MarketingCampaignsPage() {
+  const searchParams = useSearchParams();
   const [campaigns, setCampaigns] = useState(INITIAL_CAMPAIGNS);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -208,6 +210,15 @@ export default function MarketingCampaignsPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [detailsDrawerOpen, setDetailsDrawerOpen] = useState(false);
   const [selectedCampaign, setSelectedCampaign] = useState(null);
+
+  useEffect(() => {
+    const tab = searchParams.get("tab");
+    if (tab === "create") {
+      setCreateModalOpen(true);
+    } else if (tab === "performance" && typeof document !== "undefined") {
+      document.getElementById("channel-performance")?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [searchParams]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -532,7 +543,7 @@ export default function MarketingCampaignsPage() {
       </div>
 
       {/* Visual Channel Distribution Strip */}
-      <div className="p-4 rounded-2xl bg-[#FAF6EE] border border-[rgba(71,86,87,0.18)] space-y-3 shadow-xs">
+      <div id="channel-performance" className="p-4 rounded-2xl bg-[#FAF6EE] border border-[rgba(71,86,87,0.18)] space-y-3 shadow-xs scroll-mt-20">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold uppercase tracking-wider text-[10.5px] text-[#7E939A] flex items-center gap-1.5">
             <BarChart3 className="w-4 h-4 text-[#D97706]" />

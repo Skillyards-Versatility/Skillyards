@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CrmSidebar } from "@/components/layout/CrmSidebar";
@@ -39,8 +39,13 @@ function DashboardLayoutContent({ children }) {
         setIsMobileSidebarOpen(false);
       }
     };
+    const openModalHandler = () => setIsModalOpen(true);
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("open-new-lead-modal", openModalHandler);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("open-new-lead-modal", openModalHandler);
+    };
   }, []);
 
   return (
@@ -54,10 +59,12 @@ function DashboardLayoutContent({ children }) {
 
       {/* Workspace Area: Collapsible Sidebar on Left + Content View on Right */}
       <div className="flex-1 flex min-w-0 overflow-hidden">
-        <CrmSidebar
-          isMobileOpen={isMobileSidebarOpen}
-          onMobileClose={() => setIsMobileSidebarOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <CrmSidebar
+            isMobileOpen={isMobileSidebarOpen}
+            onMobileClose={() => setIsMobileSidebarOpen(false)}
+          />
+        </Suspense>
         {!isRouteAllowed ? (
           <main className="flex-1 p-4 sm:p-8 overflow-y-auto min-w-0 flex items-center justify-center">
             <div className="max-w-lg w-full bg-[#FAF6EE] border border-[rgba(217,119,6,0.3)] rounded-2xl p-6 sm:p-8 shadow-xl text-center space-y-4">
@@ -95,11 +102,13 @@ function DashboardLayoutContent({ children }) {
             </div>
           </main>
         ) : isFullBleedPage ? (
-          <main className="flex-1 h-full overflow-hidden flex flex-col min-h-0 min-w-0">{children}</main>
+          <main className="flex-1 h-full overflow-hidden flex flex-col min-h-0 min-w-0">
+            <Suspense fallback={null}>{children}</Suspense>
+          </main>
         ) : (
           <main className="flex-1 p-3.5 sm:p-5 md:p-6 lg:p-8 overflow-y-auto min-w-0">
             <div className="w-full max-w-7xl xl:max-w-[1440px] 2xl:max-w-[1540px] mx-auto min-w-0">
-              {children}
+              <Suspense fallback={null}>{children}</Suspense>
             </div>
           </main>
         )}

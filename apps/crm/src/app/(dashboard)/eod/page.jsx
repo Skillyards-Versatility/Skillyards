@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   FileSpreadsheet,
   CheckCircle2,
@@ -98,8 +99,15 @@ export default function EodPage() {
     new Date().toISOString().split("T")[0]
   );
 
+  const searchParams = useSearchParams();
   // Tab view: 'submission' | 'history'
-  const [activeTab, setActiveTab] = useState("submission");
+  const [activeTab, setActiveTab] = useState(() =>
+    searchParams.get("tab") === "history" ? "history" : "submission"
+  );
+
+  useEffect(() => {
+    setActiveTab(searchParams.get("tab") === "history" ? "history" : "submission");
+  }, [searchParams]);
 
   // Preview & Submission states
   const [preview, setPreview] = useState(null);

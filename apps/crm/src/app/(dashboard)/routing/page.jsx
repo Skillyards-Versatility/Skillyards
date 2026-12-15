@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   GitBranch,
   Users,
@@ -56,10 +57,15 @@ const SEEDED_UNATTENDED_DEMO = [
 ];
 
 export default function LeadRoutingPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [config, setConfig] = useState(() => cloneDefaultRoutingConfig());
   const [logs, setLogs] = useState([]);
   const [unattendedLeads, setUnattendedLeads] = useState(SEEDED_UNATTENDED_DEMO);
-  const [activeTab, setActiveTab] = useState("rules"); // rules | capacity | sla
+  const [activeTab, setActiveTab] = useState(() => {
+    const t = searchParams.get("tab");
+    return t && ["rules", "capacity", "sla"].includes(t) ? t : "rules";
+  }); // rules | capacity | sla
   const [toast, setToast] = useState(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
 
@@ -95,6 +101,12 @@ export default function LeadRoutingPage() {
       setUnattendedLeads(SEEDED_UNATTENDED_DEMO);
     }
   };
+
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    const nextTab = t && ["rules", "capacity", "sla"].includes(t) ? t : "rules";
+    setActiveTab(nextTab);
+  }, [searchParams]);
 
   useEffect(() => {
     refreshLocalState();
@@ -388,7 +400,12 @@ export default function LeadRoutingPage() {
             <button
               key={tab.key}
               type="button"
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => {
+                setActiveTab(tab.key);
+                router.replace(tab.key === "rules" ? "/routing" : `/routing?tab=${tab.key}`, {
+                  scroll: false,
+                });
+              }}
               className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
                 activeTab === tab.key
                   ? "text-[#D97706] border-[#D97706] bg-[#D97706]/10 rounded-t-xl"
