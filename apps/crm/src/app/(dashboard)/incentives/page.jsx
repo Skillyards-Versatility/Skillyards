@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Trophy,
   Award,
@@ -113,11 +114,26 @@ const INITIAL_REPS = [
 ];
 
 export default function SalesIncentivesPage() {
+  const searchParams = useSearchParams();
   const { user: currentUser, permissions } = useAuth();
   const [reps, setReps] = useState(INITIAL_REPS);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(() =>
+    searchParams.get("tab") === "pending_approval" ? "pending_approval" : "all"
+  );
+
+  useEffect(() => {
+    const tab = searchParams.get("tab");
+    if (tab === "pending_approval") {
+      setStatusFilter("pending_approval");
+    } else if (tab === "slabs" && typeof document !== "undefined") {
+      setStatusFilter("all");
+      document.getElementById("commission-slabs")?.scrollIntoView({ behavior: "smooth" });
+    } else {
+      setStatusFilter("all");
+    }
+  }, [searchParams]);
   const [toastMessage, setToastMessage] = useState(null);
 
   // Modals
@@ -448,7 +464,7 @@ export default function SalesIncentivesPage() {
       </div>
 
       {/* Commission Slabs Policy Strip */}
-      <div className="p-4 rounded-2xl bg-[#FAF6EE] border border-[rgba(71,86,87,0.18)] space-y-3 shadow-xs">
+      <div id="commission-slabs" className="p-4 rounded-2xl bg-[#FAF6EE] border border-[rgba(71,86,87,0.18)] space-y-3 shadow-xs scroll-mt-20">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold uppercase tracking-wider text-[10.5px] text-[#7E939A]">
             Official Commission Policy Slabs

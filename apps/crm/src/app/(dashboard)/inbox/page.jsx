@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   MessageSquare,
   Search,
@@ -270,6 +271,7 @@ const INITIAL_MESSAGES_MAP = {
 };
 
 export default function OmnichannelInboxPage() {
+  const searchParams = useSearchParams();
   const { user: currentUser } = useAuth();
 
   const [isMounted, setIsMounted] = useState(false);
@@ -277,7 +279,21 @@ export default function OmnichannelInboxPage() {
   const [selectedThreadId, setSelectedThreadId] = useState("lead-101");
   const [messagesMap, setMessagesMap] = useState(INITIAL_MESSAGES_MAP);
   const [searchTerm, setSearchTerm] = useState("");
-  const [channelFilter, setChannelFilter] = useState("all"); // all, whatsapp, unread, drip
+  const [channelFilter, setChannelFilter] = useState(() => {
+    const ch = searchParams.get("channel");
+    const fl = searchParams.get("filter");
+    if (ch && ["whatsapp", "email", "sms"].includes(ch)) return ch;
+    if (fl && ["unread", "drip"].includes(fl)) return fl;
+    return "all";
+  }); // all, whatsapp, unread, drip
+
+  useEffect(() => {
+    const ch = searchParams.get("channel");
+    const fl = searchParams.get("filter");
+    if (ch && ["whatsapp", "email", "sms"].includes(ch)) setChannelFilter(ch);
+    else if (fl && ["unread", "drip"].includes(fl)) setChannelFilter(fl);
+    else setChannelFilter("all");
+  }, [searchParams]);
   const [selectedChannel, setSelectedChannel] = useState("whatsapp"); // whatsapp, email, sms
   const [messageInput, setMessageInput] = useState("");
   const [openWhatsAppOnSend, setOpenWhatsAppOnSend] = useState(true);

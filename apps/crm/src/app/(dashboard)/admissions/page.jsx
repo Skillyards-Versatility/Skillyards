@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   GraduationCap,
   Search,
@@ -164,9 +165,18 @@ const PAYMENT_TABS = [
 ];
 
 export default function AdmissionsPage() {
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const [enrollments, setEnrollments] = useState([]);
-  const [paymentFilter, setPaymentFilter] = useState("");
+  const [paymentFilter, setPaymentFilter] = useState(() => {
+    const t = searchParams.get("tab");
+    return t && ["fully_paid", "partial_paid"].includes(t) ? t : "";
+  });
+
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    setPaymentFilter(t && ["fully_paid", "partial_paid"].includes(t) ? t : "");
+  }, [searchParams]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
 

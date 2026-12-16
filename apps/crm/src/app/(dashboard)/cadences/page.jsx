@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Workflow,
   Search,
@@ -153,8 +154,17 @@ const PREBUILT_RECIPES = [
 ];
 
 export default function CadencesPage() {
+  const searchParams = useSearchParams();
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState("visual"); // 'visual' | 'sequences' | 'recipes'
+  const [activeTab, setActiveTab] = useState(() => {
+    const t = searchParams.get("tab");
+    return t && ["visual", "sequences", "recipes"].includes(t) ? t : "visual";
+  }); // 'visual' | 'sequences' | 'recipes'
+
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    setActiveTab(t && ["visual", "sequences", "recipes"].includes(t) ? t : "visual");
+  }, [searchParams]);
   const [cadences, setCadences] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");

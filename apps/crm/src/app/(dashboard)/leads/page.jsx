@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Search,
   Loader2,
@@ -147,10 +148,12 @@ const DEMO_LEADS = [
 ];
 
 export default function LeadsDirectoryPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, permissions } = useAuth();
   const [leads, setLeads] = useState([]);
-  const [statusFilter, setStatusFilter] = useState("");
-  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get("status") || "");
+  const [search, setSearch] = useState(() => searchParams.get("search") || "");
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
 
@@ -181,13 +184,35 @@ export default function LeadsDirectoryPage() {
     setTimeout(() => setToast(null), 3500);
   };
 
+  const deduplicateById = (list = []) => {
+    const seen = new Set();
+    const result = [];
+    for (const item of list) {
+      if (!item?.id || seen.has(item.id)) continue;
+      seen.add(item.id);
+      result.push(item);
+    }
+    return result;
+  };
+
   const getDemoDataset = () => {
     if (typeof window !== "undefined") {
       try {
         const stored = JSON.parse(localStorage.getItem("skillyards_custom_leads") || "[]");
-        if (Array.isArray(stored) && stored.length > 0) {
-          return [...stored, ...DEMO_LEADS];
-        }
+        const queueMap = JSON.parse(localStorage.getItem("skillyards_queue_assignments_v1") || "{}");
+        const customArr = Array.isArray(stored) ? stored : [];
+        const merged = deduplicateById([...customArr, ...DEMO_LEADS]);
+        return merged.map((lead) => {
+          const qa = queueMap?.[lead.id];
+          if (qa?.assignedToUserName) {
+            return {
+              ...lead,
+              assignedToUserId: qa.assignedToUserId || lead.assignedToUserId,
+              assignedToUserName: qa.assignedToUserName,
+            };
+          }
+          return lead;
+        });
       } catch (_) {}
     }
     return DEMO_LEADS;
@@ -243,23 +268,15 @@ export default function LeadsDirectoryPage() {
     }
   };
 
-  // Sync status filter from URL if present (e.g. ?status=new)
+  // Sync status & search filter reactively from URL (handles sidebar query-param links cleanly)
   useEffect(() => {
-    const syncStatusFromUrl = () => {
-      if (typeof window !== "undefined") {
-        const params = new URLSearchParams(window.location.search);
-        const s = params.get("status") || "";
-        setStatusFilter((prev) => (prev !== s ? s : prev));
-      }
-    };
-    syncStatusFromUrl();
-    window.addEventListener("popstate", syncStatusFromUrl);
-    window.addEventListener("lead-status-filter-change", syncStatusFromUrl);
-    return () => {
-      window.removeEventListener("popstate", syncStatusFromUrl);
-      window.removeEventListener("lead-status-filter-change", syncStatusFromUrl);
-    };
-  }, []);
+    const s = searchParams.get("status") || "";
+    const q = searchParams.get("search");
+    setStatusFilter((prev) => (prev !== s ? s : prev));
+    if (q !== null) {
+      setSearch((prev) => (prev !== q ? q : prev));
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     fetchLeads();
@@ -596,7 +613,12 @@ export default function LeadsDirectoryPage() {
         {STATUS_TABS.map((tab) => (
           <button
             key={tab.value}
-            onClick={() => setStatusFilter(tab.value)}
+            onClick={() => {
+              setStatusFilter(tab.value);
+              router.replace(tab.value ? `/leads?status=${tab.value}` : "/leads", {
+                scroll: false,
+              });
+            }}
             className={statusFilter === tab.value ? "crm-tab-active" : "crm-tab-inactive"}
           >
             {tab.label}

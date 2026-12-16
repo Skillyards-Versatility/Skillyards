@@ -305,7 +305,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Recent Leads Table Box */}
-      <div className="crm-panel overflow-hidden">
+      <div id="recent-prospects" className="crm-panel overflow-hidden scroll-mt-20">
         {/* Table Header Bar */}
         <div className="px-6 py-4 flex items-center justify-between border-b border-[#D97706]/20 bg-gradient-to-r from-[#FFFDF9] via-[#FAF6EE] to-[#F4ECDF]">
           <div>

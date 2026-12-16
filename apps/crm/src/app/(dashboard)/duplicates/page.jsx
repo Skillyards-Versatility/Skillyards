@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   CopyCheck,
   CheckCircle2,
@@ -62,10 +63,23 @@ const FALLBACK_DUPLICATE_REVIEWS = [
 ];
 
 export default function DuplicateReviewsPage() {
+  const searchParams = useSearchParams();
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState("pending");
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const t = searchParams.get("tab");
+    if (t === "all") return "";
+    if (t === "resolved_existing_lead") return "resolved_existing_lead";
+    return "pending";
+  });
   const [actionLoadingId, setActionLoadingId] = useState(null);
+
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    if (t === "all") setStatusFilter("");
+    else if (t === "resolved_existing_lead") setStatusFilter("resolved_existing_lead");
+    else if (t === null) setStatusFilter("pending");
+  }, [searchParams]);
 
   const fetchReviews = async () => {
     try {

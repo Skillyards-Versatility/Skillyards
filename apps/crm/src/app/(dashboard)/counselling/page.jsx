@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   GraduationCap,
   CalendarClock,
@@ -114,8 +115,23 @@ export default function CounsellingPage() {
   const [staff, setStaff] = useState([]);
   const [isOffline, setIsOffline] = useState(false);
 
+  const searchParams = useSearchParams();
   // Filters
-  const [activeTab, setActiveTab] = useState("all"); // 'all' | 'scheduled' | 'completed' | 'enrolled' | 'follow_up' | 'cancelled_noshow'
+  const [activeTab, setActiveTab] = useState(() => {
+    const t = searchParams.get("tab");
+    return t && ["scheduled", "completed", "enrolled", "follow_up", "cancelled_noshow"].includes(t)
+      ? t
+      : "all";
+  }); // 'all' | 'scheduled' | 'completed' | 'enrolled' | 'follow_up' | 'cancelled_noshow'
+
+  useEffect(() => {
+    const t = searchParams.get("tab");
+    setActiveTab(
+      t && ["scheduled", "completed", "enrolled", "follow_up", "cancelled_noshow"].includes(t)
+        ? t
+        : "all"
+    );
+  }, [searchParams]);
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState("all");
   const [dateFilter, setDateFilter] = useState("all"); // 'all' | 'today' | 'tomorrow' | 'week' | 'past'

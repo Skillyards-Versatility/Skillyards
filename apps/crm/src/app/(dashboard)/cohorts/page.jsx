@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Layers,
   Search,
@@ -147,6 +148,7 @@ const BASE_DEMO_COHORTS = [
 ];
 
 export default function CohortsPage() {
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const [cohorts, setCohorts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -155,7 +157,13 @@ export default function CohortsPage() {
   const [search, setSearch] = useState("");
 
   // View mode & Modals state
-  const [viewMode, setViewMode] = useState("grid"); // "grid" | "table"
+  const [viewMode, setViewMode] = useState(() =>
+    searchParams.get("tab") === "table" ? "table" : "grid"
+  ); // "grid" | "table"
+
+  useEffect(() => {
+    setViewMode(searchParams.get("tab") === "table" ? "table" : "grid");
+  }, [searchParams]);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedCohort, setSelectedCohort] = useState(null);
   const [isDetailsDrawerOpen, setIsDetailsDrawerOpen] = useState(false);

@@ -2,7 +2,7 @@
 
 import React, { useRef, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
@@ -53,9 +53,7 @@ const SECTION_DETAILS = {
     category: "Workspace Overview",
     items: [
       { label: "Sales KPI Summary", href: "/" },
-      { label: "Pipeline Overview", href: "/leads" },
-      { label: "Dialer Queue", href: "/queue" },
-      { label: "Follow-up Schedule", href: "/follow-ups" },
+      { label: "Recent Prospects", href: "/#recent-prospects" },
     ],
   },
   "/analytics": {
@@ -64,9 +62,6 @@ const SECTION_DETAILS = {
     items: [
       { label: "Funnel Conversion MIS", href: "/analytics#funnel" },
       { label: "Counsellor Leaderboard", href: "/analytics#leaderboard" },
-      { label: "Marketing Channel Attribution", href: "/analytics#channels" },
-      { label: "Cohort Fill Rates", href: "/cohorts" },
-      { label: "EOD Telecalling Actuals", href: "/eod" },
     ],
   },
   "/leads": {
@@ -90,7 +85,6 @@ const SECTION_DETAILS = {
       { label: "Course & Round-Robin Rules", href: "/routing" },
       { label: "Rep Capacity Caps", href: "/routing?tab=capacity" },
       { label: "SLA Timer & Escalations", href: "/routing?tab=sla" },
-      { label: "Leads Pipeline", href: "/leads" },
     ],
   },
   "/campaigns": {
@@ -100,34 +94,34 @@ const SECTION_DETAILS = {
       { label: "Active Campaigns", href: "/campaigns" },
       { label: "Channel Performance", href: "/campaigns?tab=performance" },
       { label: "Launch Campaign & UTM", href: "/campaigns?tab=create" },
-      { label: "Leads Pipeline", href: "/leads" },
     ],
   },
   "/duplicates": {
     title: "Duplicate Reviews",
     category: "Data Hygiene",
     items: [
-      { label: "Pending Resolution", href: "/duplicates", count: 1 },
-      { label: "Merge History", href: "/duplicates?tab=history" },
-      { label: "Audit Logs", href: "/duplicates?tab=audit" },
+      { label: "Pending Review", href: "/duplicates", count: 1 },
+      { label: "Resolved Cases", href: "/duplicates?tab=resolved_existing_lead" },
+      { label: "All Duplicate Cases", href: "/duplicates?tab=all" },
     ],
   },
   "/queue": {
     title: "Call Queue",
-    category: "Dialer Operations",
+    category: "Distribution Queue",
     items: [
-      { label: "Active Lead Queue", href: "/queue" },
-      { label: "Overdue Follow-up Calls", href: "/follow-ups" },
-      { label: "High Priority Prospects", href: "/leads?status=qualified" },
+      { label: "Unassigned Pool", href: "/queue" },
+      { label: "My Assigned Queue", href: "/queue?tab=my_queue" },
+      { label: "Team Capacity & Roster", href: "/queue?tab=teams" },
     ],
   },
   "/follow-ups": {
     title: "Follow-up Agenda",
     category: "Schedule & Agenda",
     items: [
-      { label: "Today's Agenda", href: "/follow-ups" },
+      { label: "All Agenda Tasks", href: "/follow-ups" },
       { label: "Overdue Reminders", href: "/follow-ups?filter=overdue" },
-      { label: "Next 7 Days", href: "/follow-ups?filter=upcoming" },
+      { label: "Due Today", href: "/follow-ups?filter=dueToday" },
+      { label: "Upcoming Calls", href: "/follow-ups?filter=upcoming" },
     ],
   },
   "/inbox": {
@@ -137,15 +131,16 @@ const SECTION_DETAILS = {
       { label: "All Active Chats", href: "/inbox" },
       { label: "WhatsApp Direct", href: "/inbox?channel=whatsapp" },
       { label: "Unread Messages", href: "/inbox?filter=unread", count: 3 },
-      { label: "Cadence Drip Replies", href: "/inbox?filter=cadence" },
+      { label: "Cadence Drip Replies", href: "/inbox?filter=drip" },
     ],
   },
   "/counselling": {
     title: "Counselling Sessions",
     category: "Student Admissions",
     items: [
-      { label: "Scheduled Today", href: "/counselling" },
-      { label: "Session Outcomes", href: "/counselling?tab=outcomes" },
+      { label: "All Sessions", href: "/counselling" },
+      { label: "Scheduled / Booked", href: "/counselling?tab=scheduled" },
+      { label: "Completed Sessions", href: "/counselling?tab=completed" },
       { label: "Enrolled Students", href: "/counselling?tab=enrolled" },
     ],
   },
@@ -153,8 +148,9 @@ const SECTION_DETAILS = {
     title: "Admissions & Fees",
     category: "Financials & Cohorts",
     items: [
-      { label: "Enrolled Students", href: "/admissions" },
-      { label: "Tuition Collections", href: "/admissions?tab=collections" },
+      { label: "All Enrollments", href: "/admissions" },
+      { label: "Fully Paid", href: "/admissions?tab=fully_paid" },
+      { label: "Balance Pending", href: "/admissions?tab=partial_paid" },
     ],
   },
   "/incentives": {
@@ -162,9 +158,8 @@ const SECTION_DETAILS = {
     category: "Gamification & Payroll",
     items: [
       { label: "Sales Leaderboard", href: "/incentives" },
-      { label: "Commission Calculator", href: "/incentives?tab=calculator" },
-      { label: "Manager Approval Ledger", href: "/incentives?tab=approvals" },
-      { label: "Admissions Hub", href: "/admissions" },
+      { label: "Commission Slabs Policy", href: "/incentives?tab=slabs" },
+      { label: "Pending Payout Approvals", href: "/incentives?tab=pending_approval" },
     ],
   },
   "/cohorts": {
@@ -172,34 +167,31 @@ const SECTION_DETAILS = {
     category: "EdTech Operations",
     items: [
       { label: "Active Live Cohorts", href: "/cohorts" },
-      { label: "Capacity & Seat Ledger", href: "/cohorts?tab=capacity" },
-      { label: "Faculty Allocations", href: "/cohorts?tab=faculty" },
-      { label: "Admissions Pipeline", href: "/admissions" },
+      { label: "Capacity & Seat Ledger", href: "/cohorts?tab=table" },
     ],
   },
   "/cadences": {
     title: "Drip Automation",
     category: "Lead Nurturing",
     items: [
-      { label: "All Cadence Flows", href: "/cadences" },
-      { label: "WhatsApp Sequences", href: "/cadences?channel=whatsapp" },
-      { label: "Email Auto-Drips", href: "/cadences?channel=email" },
-      { label: "Omnichannel Inbox", href: "/inbox" },
+      { label: "Visual Workflow Flowchart", href: "/cadences" },
+      { label: "Active Sequences", href: "/cadences?tab=sequences" },
+      { label: "1-Click EdTech Recipes", href: "/cadences?tab=recipes" },
     ],
   },
   "/eod": {
     title: "Daily Actuals & Filing",
     category: "EOD Telecalling",
     items: [
-      { label: "Daily Call Logs", href: "/eod" },
-      { label: "Connect Targets", href: "/eod?tab=targets" },
-      { label: "Supervisor Review", href: "/eod?tab=review" },
+      { label: "Daily Call Filing", href: "/eod" },
+      { label: "History & Supervisor Review", href: "/eod?tab=history" },
     ],
   },
 };
 
 export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { user, crmRoles, permissions } = useAuth();
 
@@ -214,7 +206,7 @@ export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
   const audioRef = useRef(null);
   const lastSoundPlayedRef = useRef(0);
 
-  // Sync active section and sub-item with current URL & active role permissions
+  // Sync active section and sub-item with current URL, query params & active role permissions
   useEffect(() => {
     const matching = visibleNavItems.find((item) =>
       item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
@@ -224,15 +216,16 @@ export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
     } else {
       setActiveSection("/");
     }
-    if (typeof window !== "undefined") {
-      const full = window.location.pathname + window.location.search;
-      setSelectedSubHref(full);
-    }
+    const qs = searchParams?.toString();
+    const hash = typeof window !== "undefined" ? window.location.hash : "";
+    const full = pathname + (qs ? `?${qs}` : "") + (hash && !qs ? hash : "");
+    setSelectedSubHref(full);
+
     // Auto-close mobile drawer on route change
     if (isMobileOpen && onMobileClose) {
       onMobileClose();
     }
-  }, [pathname, permissions?.personaKey]);
+  }, [pathname, searchParams, permissions?.personaKey]);
 
   const playClickSound = () => {
     try {
@@ -258,6 +251,7 @@ export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
       setIsOpen((prev) => !prev);
     } else {
       setActiveSection(item.href);
+      setSelectedSubHref(item.href);
       setIsOpen(true);
       router.push(item.href);
     }
@@ -395,69 +389,86 @@ export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
 
         {/* Panel Content (Sub-items) */}
         <div className="flex-1 py-3 px-2 overflow-y-auto overflow-x-hidden no-scrollbar space-y-1 min-w-[240px]">
-          {currentSectionData.items.map((sub, idx) => {
-            const isSubActive =
-              selectedSubHref === sub.href ||
-              (!selectedSubHref && pathname === sub.href && !sub.href.includes("?")) ||
-              (selectedSubHref === pathname && sub.href === pathname);
-
-            return (
-              <Link
-                key={idx}
-                href={sub.href}
-                onClick={() => {
-                  playClickSound();
-                  setSelectedSubHref(sub.href);
-                  if (typeof window !== "undefined") {
-                    window.dispatchEvent(new CustomEvent("lead-status-filter-change"));
-                  }
-                  if (isMobile && onMobileClose) onMobileClose();
-                }}
-                className={`group/sub flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs transition-all duration-150 cursor-pointer ${isSubActive
-                  ? "bg-gradient-to-r from-[#FDEFD9] to-[#F5DEC0] text-[#92400E] font-bold shadow-xs border border-[#D97706]/35"
-                  : "bg-transparent text-[#475657] hover:text-[#92400E] hover:bg-[#F9EDE0] hover:font-bold font-medium"
-                  }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full shrink-0 transition-all duration-150 ${isSubActive
-                      ? "bg-[#D97706] scale-125 shadow-[0_0_6px_rgba(217,119,6,0.5)]"
-                      : "bg-[#D97706]/40 group-hover/sub:bg-[#D97706] group-hover/sub:scale-125"
-                      }`}
-                  />
-                  <span className="truncate">{sub.label}</span>
-                </div>
-
-                {sub.count !== undefined && (
-                  <span
-                    className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full transition-colors ${isSubActive
-                      ? "bg-[#D97706]/20 text-[#D97706]"
-                      : "bg-black/5 text-[#5A6E71] group-hover/sub:bg-[#D97706]/20 group-hover/sub:text-[#D97706]"
-                      }`}
-                  >
-                    {sub.count}
-                  </span>
-                )}
-              </Link>
+          {(() => {
+            const hasExactSubMatch = currentSectionData.items.some(
+              (s) =>
+                selectedSubHref === s.href ||
+                (!selectedSubHref && pathname === s.href && !s.href.includes("?")) ||
+                (selectedSubHref === pathname && s.href === pathname)
             );
-          })}
+            const isViewingCurrentSection =
+              activeSection === "/"
+                ? pathname === "/"
+                : pathname.startsWith(activeSection);
+
+            return currentSectionData.items.map((sub, idx) => {
+              const isSubActive = hasExactSubMatch
+                ? selectedSubHref === sub.href ||
+                  (!selectedSubHref && pathname === sub.href && !sub.href.includes("?")) ||
+                  (selectedSubHref === pathname && sub.href === pathname)
+                : isViewingCurrentSection && idx === 0;
+
+              return (
+                <Link
+                  key={idx}
+                  href={sub.href}
+                  onClick={() => {
+                    playClickSound();
+                    setSelectedSubHref(sub.href);
+                    if (typeof window !== "undefined") {
+                      window.dispatchEvent(new CustomEvent("lead-status-filter-change"));
+                    }
+                    if (isMobile && onMobileClose) onMobileClose();
+                  }}
+                  className={`group/sub flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs transition-all duration-150 cursor-pointer ${isSubActive
+                    ? "bg-gradient-to-r from-[#FDEFD9] to-[#F5DEC0] text-[#92400E] font-bold shadow-xs border border-[#D97706]/35"
+                    : "bg-transparent text-[#475657] hover:text-[#92400E] hover:bg-[#F9EDE0] hover:font-bold font-medium"
+                    }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full shrink-0 transition-all duration-150 ${isSubActive
+                        ? "bg-[#D97706] scale-125 shadow-[0_0_6px_rgba(217,119,6,0.5)]"
+                        : "bg-[#D97706]/40 group-hover/sub:bg-[#D97706] group-hover/sub:scale-125"
+                        }`}
+                    />
+                    <span className="truncate">{sub.label}</span>
+                  </div>
+
+                  {sub.count !== undefined && (
+                    <span
+                      className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full transition-colors ${isSubActive
+                        ? "bg-[#D97706]/20 text-[#D97706]"
+                        : "bg-black/5 text-[#5A6E71] group-hover/sub:bg-[#D97706]/20 group-hover/sub:text-[#D97706]"
+                        }`}
+                    >
+                      {sub.count}
+                    </span>
+                  )}
+                </Link>
+              );
+            });
+          })()}
 
           {/* Quick Shortcuts Box */}
           <div className="mt-4 pt-3 border-t border-[rgba(71,86,87,0.12)] space-y-1">
             <span className="text-[10px] font-bold tracking-wider text-[#7e939a] uppercase px-2 mb-1 block">
               Quick Shortcuts
             </span>
-            <Link
-              href="/leads"
+            <button
+              type="button"
               onClick={() => {
                 playClickSound();
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new Event("open-new-lead-modal"));
+                }
                 if (isMobile && onMobileClose) onMobileClose();
               }}
-              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-[#475657] hover:text-[#D97706] hover:bg-[#F6E3CC]/60 transition-colors"
+              className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-[#475657] hover:text-[#D97706] hover:bg-[#F6E3CC]/60 transition-colors cursor-pointer text-left"
             >
               <Plus className="w-3.5 h-3.5 text-[#D97706]" />
               <span>Register New Lead</span>
-            </Link>
+            </button>
           </div>
         </div>
 
