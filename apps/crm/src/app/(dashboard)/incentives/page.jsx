@@ -113,7 +113,7 @@ const INITIAL_REPS = [
 ];
 
 export default function SalesIncentivesPage() {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, permissions } = useAuth();
   const [reps, setReps] = useState(INITIAL_REPS);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -624,16 +624,22 @@ export default function SalesIncentivesPage() {
                       <div className="flex items-center justify-end gap-1.5">
                         {/* Approve Payout */}
                         {!isApproved ? (
-                          <button
-                            onClick={() => {
-                              setSelectedRepForApproval(rep);
-                              setApproveModalOpen(true);
-                            }}
-                            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#2E7559] to-[#1e5842] hover:from-[#1e5842] hover:to-[#144432] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer border border-[#1e5842]"
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5" />
-                            <span>Approve</span>
-                          </button>
+                          permissions?.canApprovePayouts ? (
+                            <button
+                              onClick={() => {
+                                setSelectedRepForApproval(rep);
+                                setApproveModalOpen(true);
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#2E7559] to-[#1e5842] hover:from-[#1e5842] hover:to-[#144432] text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer border border-[#1e5842]"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              <span>Approve</span>
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-[#7E939A] font-semibold px-2 py-1">
+                              Manager Approval Req.
+                            </span>
+                          )
                         ) : (
                           <span className="text-xs text-[#7E939A] font-mono px-2 py-1 font-semibold">
                             Verified

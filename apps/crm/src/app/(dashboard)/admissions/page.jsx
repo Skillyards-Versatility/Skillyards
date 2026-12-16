@@ -6,6 +6,7 @@ import {
   GraduationCap,
   Search,
   Download,
+  Upload,
   RefreshCw,
   Plus,
   Phone,
@@ -29,6 +30,7 @@ import { useAuth } from "@/context/AuthContext";
 import { EnrollStudentModal } from "@/components/admissions/EnrollStudentModal";
 import { StudentFeeReceiptModal } from "@/components/admissions/StudentFeeReceiptModal";
 import { RazorpayPaymentModal } from "@/components/payments/RazorpayPaymentModal";
+import CsvImportModal from "@/components/common/CsvImportModal";
 import { crmApi } from "@/lib/api";
 
 const DEMO_ENROLLMENTS = [
@@ -179,6 +181,7 @@ export default function AdmissionsPage() {
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [isRazorpayModalOpen, setIsRazorpayModalOpen] = useState(false);
   const [selectedForRazorpay, setSelectedForRazorpay] = useState(null);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   // Load enrollments from backend API with localStorage & demo fallbacks
   const fetchEnrollments = async () => {
@@ -357,6 +360,15 @@ export default function AdmissionsPage() {
             <Layers className="w-3.5 h-3.5 text-[#194451]" />
             <span>Academic Batches</span>
           </Link>
+
+          <button
+            onClick={() => setIsImportModalOpen(true)}
+            className="crm-btn-secondary shadow-xs !py-1.5 !px-3 text-xs flex items-center gap-1.5 font-semibold"
+            title="Bulk import student admissions from CSV"
+          >
+            <Upload className="w-3.5 h-3.5 text-[#2E7559]" />
+            <span>Import CSV</span>
+          </button>
 
           <button
             onClick={handleExportCSV}
@@ -668,6 +680,104 @@ export default function AdmissionsPage() {
         isOpen={isReceiptModalOpen}
         onClose={() => setIsReceiptModalOpen(false)}
         enrollment={selectedReceipt}
+      />
+
+      {/* Bulk CSV Admissions Import Modal */}
+      <CsvImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        title="Import Admissions via CSV"
+        subtitle="Bulk enroll students & record fee ledger entries from a CSV file"
+        sampleFilename="skillyards_admissions_sample.csv"
+        existingPhones={enrollments.map((e) => e.studentPhone).filter(Boolean)}
+        fields={[
+          { key: "studentName", label: "Student Name", required: true, aliases: ["fullname", "name", "student"] },
+          { key: "studentPhone", label: "Phone", required: true, aliases: ["phone", "mobile", "contact"] },
+          { key: "studentEmail", label: "Email", required: false, aliases: ["email", "mail"] },
+          { key: "courseName", label: "Course", required: true, aliases: ["course", "program"], defaultValue: "Full Stack Web Development (MERN)" },
+          { key: "totalAmount", label: "Total Fee (INR)", required: false, aliases: ["total", "fee", "totalfee", "amount"], defaultValue: "45000" },
+          { key: "amountPaid", label: "Amount Paid (INR)", required: false, aliases: ["paid", "paidamount", "bookingamount"], defaultValue: "15000" },
+          { key: "paymentMode", label: "Payment Mode", required: false, aliases: ["mode", "method"], defaultValue: "upi" },
+        ]}
+        sampleRows={[
+          ["Karan Johar", "+91 98100 55443", "karan.j@example.com", "Full Stack Web Development (MERN)", "53100", "53100", "upi"],
+          ["Neha Gupta", "+91 98200 66554", "neha.g@example.com", "Data Science & AI", "59000", "20000", "emi"],
+        ]}
+        onImport={async ({ rows }) => {
+          const now = Date.now();
+          let apiSaved = 0;
+          const offlineFallbackItems = [];
+
+          for (let i = 0; i < rows.length; i++) {
+            const r = rows[i];
+            const totalAmount = Math.max(0, Number(String(r.totalAmount || "45000").replace(/[^0-9.]/g, "")) || 45000);
+            const amountPaid = Math.min(totalAmount, Math.max(0, Number(String(r.amountPaid || "0").replace(/[^0-9.]/g, "")) || 0));
+            const balanceDue = Math.max(0, totalAmount - amountPaid);
+            const baseFee = Math.round(totalAmount / 1.18);
+            const gstAmount = totalAmount - baseFee;
+            const paymentStatus = balanceDue === 0 ? "fully_paid" : r.paymentMode === "emi" ? "emi_active" : "partial_paid";
+
+            const record = {
+              id: `adm-csv-${now}-${i}`,
+              studentId: `SKY-2026-${String(now + i).slice(-4)}`,
+              receiptNo: `REC-2026-${String(now + i).slice(-5)}`,
+              studentName: r.studentName,
+              studentPhone: r.studentPhone,
+              studentEmail: r.studentEmail || "",
+              courseName: r.courseName || "Full Stack Web Development (MERN)",
+              cohortName: "Standard Live Cohort",
+              counselorName: user?.name || "Admission Desk",
+              baseFee,
+              scholarshipCode: "NONE",
+              scholarshipAmount: 0,
+              netBeforeTax: baseFee,
+              gstAmount,
+              totalAmount,
+              amountPaid,
+              balanceDue,
+              balanceDueDate: balanceDue > 0 ? new Date(now + 14 * 86400000).toISOString().split("T")[0] : null,
+              paymentMode: (r.paymentMode || "upi").toLowerCase(),
+              paymentSchedule: paymentStatus === "emi_active" ? "emi" : balanceDue === 0 ? "one_shot" : "partial",
+              transactionRef: `CSV-${String(now + i).slice(-6)}`,
+              paymentStatus,
+              enrolledAt: new Date(now - i * 1000).toISOString(),
+            };
+
+            try {
+              await crmApi.enrollStudent(record);
+              apiSaved++;
+            } catch (_) {
+              offlineFallbackItems.push(record);
+            }
+          }
+
+          if (offlineFallbackItems.length > 0) {
+            try {
+              const existing = JSON.parse(localStorage.getItem("skillyards_enrolled_students") || "[]");
+              localStorage.setItem(
+                "skillyards_enrolled_students",
+                JSON.stringify([...offlineFallbackItems, ...(Array.isArray(existing) ? existing : [])])
+              );
+            } catch (e) {
+              console.warn("Failed saving CSV admissions locally:", e);
+            }
+          }
+
+          await fetchEnrollments();
+          return {
+            importedCount: apiSaved + offlineFallbackItems.length,
+            skippedCount: 0,
+            failedCount: 0,
+            modeLabel:
+              apiSaved > 0
+                ? "Synced Admissions to Live Server"
+                : "Saved to Local Admissions Ledger (Offline Mode)",
+            note:
+              offlineFallbackItems.length > 0 && apiSaved === 0
+                ? "API server offline — enrollments saved locally"
+                : "",
+          };
+        }}
       />
     </div>
   );

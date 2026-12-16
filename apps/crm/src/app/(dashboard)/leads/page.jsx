@@ -10,6 +10,7 @@ import {
   RefreshCw,
   ArrowUpRight,
   Download,
+  Upload,
   Check,
   X,
   Users,
@@ -27,6 +28,7 @@ import { useAuth } from "@/context/AuthContext";
 import { BulkOutreachModal } from "@/components/leads/BulkOutreachModal";
 import { MultiChannelOutreachModal } from "@/components/leads/MultiChannelOutreachModal";
 import { EnrollInCadenceModal } from "@/components/cadences/EnrollInCadenceModal";
+import CsvImportModal from "@/components/common/CsvImportModal";
 import { calculateLeadPropensityScore } from "@/lib/leadIntelligence";
 
 const STATUS_TABS = [
@@ -139,7 +141,7 @@ const DEMO_LEADS = [
 ];
 
 export default function LeadsDirectoryPage() {
-  const { user } = useAuth();
+  const { user, permissions } = useAuth();
   const [leads, setLeads] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [search, setSearch] = useState("");
@@ -163,6 +165,7 @@ export default function LeadsDirectoryPage() {
   const [isBulkCadenceModalOpen, setIsBulkCadenceModalOpen] = useState(false);
   const [cadencesList, setCadencesList] = useState([]);
   const [outreachLead, setOutreachLead] = useState(null);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   // Toast feedback state
   const [toast, setToast] = useState(null);
@@ -554,6 +557,15 @@ export default function LeadsDirectoryPage() {
           </Link>
 
           <button
+            onClick={() => setIsImportModalOpen(true)}
+            className="crm-btn-secondary shadow-xs !py-1.5 !px-3 text-xs flex items-center gap-1.5 font-semibold"
+            title="Bulk import leads from a CSV spreadsheet"
+          >
+            <Upload className="w-3.5 h-3.5 text-[#2E7559]" />
+            <span>Import CSV</span>
+          </button>
+
+          <button
             onClick={() => handleExportCSV(false)}
             className="crm-btn-secondary shadow-xs !py-1.5 !px-3 text-xs flex items-center gap-1.5"
             title="Download CSV of current leads"
@@ -851,16 +863,18 @@ export default function LeadsDirectoryPage() {
               <span>Change Status</span>
             </button>
 
-            {/* Bulk Assign Button */}
-            <button
-              type="button"
-              onClick={() => setIsBulkAssignModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white flex items-center gap-1.5 transition-all cursor-pointer border border-white/10"
-              title="Assign representative to selected leads"
-            >
-              <UserCheck className="w-3.5 h-3.5 text-[#B07238]" />
-              <span>Assign Rep</span>
-            </button>
+            {/* Bulk Assign Button (Manager / Admin Only) */}
+            {permissions?.canBulkReassign && (
+              <button
+                type="button"
+                onClick={() => setIsBulkAssignModalOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white flex items-center gap-1.5 transition-all cursor-pointer border border-white/10"
+                title="Assign representative to selected leads"
+              >
+                <UserCheck className="w-3.5 h-3.5 text-[#B07238]" />
+                <span>Assign Rep</span>
+              </button>
+            )}
 
             {/* Bulk Outreach Button */}
             <button
@@ -1101,6 +1115,76 @@ export default function LeadsDirectoryPage() {
         currentUser={user}
         onOutreachSent={({ channel, templateTitle }) => {
           showToast(`Dispatched ${channel.toUpperCase()} template "${templateTitle}"!`);
+        }}
+      />
+
+      {/* Bulk CSV Lead Import Modal */}
+      <CsvImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        title="Import Leads via CSV"
+        subtitle="Upload leads spreadsheet or paste CSV rows directly into Leads Pipeline"
+        sampleFilename="skillyards_leads_sample.csv"
+        existingPhones={leads.map((l) => l.normalizedPhone).filter(Boolean)}
+        fields={[
+          { key: "fullName", label: "Full Name", required: true, aliases: ["name", "studentname", "leadname"] },
+          { key: "phone", label: "Phone", required: true, aliases: ["mobile", "phonenumber", "contact", "normalizedphone", "whatsapp"] },
+          { key: "email", label: "Email", required: false, aliases: ["emailid", "normalizedemail", "mail"] },
+          { key: "enquiryCourse", label: "Course", required: false, aliases: ["course", "courseinterest", "program"], defaultValue: "Full Stack Web Development" },
+          { key: "status", label: "Status", required: false, aliases: ["stage", "leadstatus"], defaultValue: "new" },
+          { key: "assignedToUserName", label: "Assignee", required: false, aliases: ["counselor", "telecaller", "owner"] },
+        ]}
+        sampleRows={[
+          ["Rohan Verma", "+91 98123 45678", "rohan.v@example.com", "Full Stack Web Development (MERN)", "new", "Priya Patel"],
+          ["Meera Krishnan", "+91 98234 56789", "meera.k@example.com", "Data Science & AI", "contacted", "Rahul Sharma"],
+        ]}
+        onImport={async ({ rows, skipDuplicates }) => {
+          try {
+            const res = await crmApi.importLeads({ leads: rows, skipDuplicates });
+            await fetchLeads();
+            showToast(`Imported ${res?.importedCount ?? rows.length} leads into CRM!`);
+            return {
+              importedCount: res?.importedCount ?? rows.length,
+              skippedCount: res?.skippedCount ?? 0,
+              failedCount: res?.failedCount ?? 0,
+              modeLabel: "Synced to Live PostgreSQL Database",
+            };
+          } catch (_) {
+            const now = Date.now();
+            const allowedStatuses = new Set(["new", "contacted", "follow_up", "counselling_scheduled", "qualified", "converted", "lost"]);
+            const newCustomLeads = rows.map((row, idx) => {
+              const rawStatus = String(row.status || "new").toLowerCase().replace(/\s+/g, "_");
+              return {
+                id: `lead-csv-${now}-${idx}`,
+                fullName: row.fullName,
+                normalizedPhone: row.phone,
+                normalizedEmail: row.email || "",
+                status: allowedStatuses.has(rawStatus) ? rawStatus : "new",
+                assignedToUserName: row.assignedToUserName || user?.name || "Unassigned",
+                assignedToUserId: user?.id || "user-1",
+                createdAt: new Date(now - idx * 1000).toISOString(),
+                enquiryCourse: row.enquiryCourse || "Full Stack Web Development",
+              };
+            });
+            try {
+              const existing = JSON.parse(localStorage.getItem("skillyards_custom_leads") || "[]");
+              localStorage.setItem(
+                "skillyards_custom_leads",
+                JSON.stringify([...newCustomLeads, ...(Array.isArray(existing) ? existing : [])])
+              );
+            } catch (e) {
+              console.warn("Failed to persist leads locally:", e);
+            }
+            await fetchLeads();
+            showToast(`Imported ${newCustomLeads.length} leads into local pipeline!`);
+            return {
+              importedCount: newCustomLeads.length,
+              skippedCount: 0,
+              failedCount: 0,
+              modeLabel: "Saved to Local Pipeline (Offline Mode)",
+              note: "Backend API offline — rows stored in browser localStorage",
+            };
+          }
         }}
       />
     </div>

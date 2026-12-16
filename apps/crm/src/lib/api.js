@@ -1,3 +1,5 @@
+import { buildCrmChatbotReply } from "./chatbotEngine";
+
 /**
  * Skillyards CRM Client API wrapper
  */
@@ -382,6 +384,25 @@ export const crmApi = {
     });
     const query = searchParams.toString();
     return apiRequest(`/api/crm/payments${query ? `?${query}` : ""}`);
+  },
+  // Bulk Lead Import
+  importLeads: (payload) =>
+    apiRequest("/api/crm/leads/import", {
+      method: "POST",
+      body: payload,
+    }),
+  // CRM Copilot Chatbot (Gemini AI + Live DB snapshot with offline fallback)
+  askChatbot: async (payload) => {
+    try {
+      return await apiRequest("/api/crm/chatbot", { method: "POST", body: payload });
+    } catch (err) {
+      console.warn("Chatbot API offline, using local CRM knowledge engine:", err.message);
+      return {
+        ...buildCrmChatbotReply(payload?.message, { pathname: payload?.pathname }),
+        interactionId: null,
+        source: "assistant",
+      };
+    }
   },
 };
 

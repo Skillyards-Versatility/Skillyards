@@ -1,18 +1,23 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CrmSidebar } from "@/components/layout/CrmSidebar";
 import { CrmHeader } from "@/components/layout/CrmHeader";
 import { NewLeadModal } from "@/components/leads/NewLeadModal";
-import { Keyboard, X } from "lucide-react";
+import { Keyboard, X, ShieldAlert, ArrowRight, RotateCcw } from "lucide-react";
 
+import { useAuth } from "@/context/AuthContext";
 import { TelephonyProvider, useTelephony } from "@/context/TelephonyContext";
 import { SoftphoneDrawer } from "@/components/telephony/SoftphoneDrawer";
+import { CrmChatbotWidget } from "@/components/chatbot/CrmChatbotWidget";
 
 function DashboardLayoutContent({ children }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
   const isFullBleedPage = pathname === "/inbox";
+  const { permissions, resetPersona } = useAuth();
+  const isRouteAllowed = permissions?.canAccessRoute ? permissions.canAccessRoute(pathname) : true;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
@@ -59,7 +64,43 @@ function DashboardLayoutContent({ children }) {
           isMobileOpen={isMobileSidebarOpen}
           onMobileClose={() => setIsMobileSidebarOpen(false)}
         />
-        {isFullBleedPage ? (
+        {!isRouteAllowed ? (
+          <main className="flex-1 p-4 sm:p-8 overflow-y-auto min-w-0 flex items-center justify-center">
+            <div className="max-w-lg w-full bg-[#FAF6EE] border border-[rgba(217,119,6,0.3)] rounded-2xl p-6 sm:p-8 shadow-xl text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-[#D97706]/15 border border-[#D97706]/35 text-[#D97706] flex items-center justify-center mx-auto">
+                <ShieldAlert className="w-6 h-6" />
+              </div>
+              <div className="space-y-1.5">
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#0c1316] text-[#F59E0B] text-[10.5px] font-bold uppercase tracking-wider">
+                  Role Permission Preview
+                </span>
+                <h2 className="text-lg font-extrabold text-[#1C2527]">
+                  Restricted for {permissions?.persona?.label}
+                </h2>
+                <p className="text-xs text-[#5A6E71] leading-relaxed">
+                  The <code className="font-mono text-[#B45309] font-semibold">{pathname}</code> module requires higher role permissions (e.g. Sales Manager / Admin). Sidebar modules and page actions have automatically adapted to this persona.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                <Link
+                  href="/"
+                  className="crm-btn-secondary !py-2 !px-4 text-xs flex items-center gap-1.5"
+                >
+                  <span>Go to Allowed Dashboard</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={resetPersona}
+                  className="crm-btn-primary !py-2 !px-4 text-xs flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Switch Back to Admin</span>
+                </button>
+              </div>
+            </div>
+          </main>
+        ) : isFullBleedPage ? (
           <main className="flex-1 h-full overflow-hidden flex flex-col min-h-0 min-w-0">{children}</main>
         ) : (
           <main className="flex-1 p-3.5 sm:p-5 md:p-6 lg:p-8 overflow-y-auto min-w-0">
@@ -72,6 +113,9 @@ function DashboardLayoutContent({ children }) {
 
       {/* Persistent Floating Softphone Widget & Disposition Runner (Disabled for now per documentation) */}
       {/* <SoftphoneDrawer /> */}
+
+      {/* Persistent Bottom-Right CRM AI Copilot Chatbot */}
+      <CrmChatbotWidget />
 
       {/* Keyboard Shortcuts Cheatsheet Modal */}
       {showShortcutsModal && (

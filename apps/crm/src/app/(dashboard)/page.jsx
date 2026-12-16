@@ -14,10 +14,12 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { crmApi } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 import { getStatusBadgeClass, formatStatusLabel } from "@/lib/status";
 import { ExecutiveAnalyticsCockpit } from "@/components/analytics/ExecutiveAnalyticsCockpit";
 
 export default function DashboardPage() {
+  const { permissions } = useAuth();
   const DEMO_LEADS = [
     {
       id: "lead-101",
@@ -250,8 +252,35 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      {/* Executive Visual Analytics & Conversion Funnel Cockpit */}
-      <ExecutiveAnalyticsCockpit />
+      {/* Executive Visual Analytics & Conversion Funnel Cockpit (Manager / Admin Only) */}
+      {permissions?.canViewAnalytics ? (
+        <ExecutiveAnalyticsCockpit />
+      ) : (
+        <div className="p-5 rounded-2xl bg-[#FAF6EE] border border-[rgba(217,119,6,0.25)] shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#D97706]">
+              {permissions?.persona?.label} Workspace
+            </span>
+            <h2 className="text-base font-bold text-[#1C2527] mt-0.5">
+              Personal Pipeline & Daily Outreach Focus
+            </h2>
+            <p className="text-xs text-[#5A6E71] mt-0.5">
+              Executive MIS revenue & team-wide funnel diagnostics are restricted to Managers. Focus on your active call queue, follow-ups, and counselling bookings below.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link href="/queue" className="crm-btn-secondary !py-1.5 !px-3 text-xs">
+              Call Queue
+            </Link>
+            <Link href="/follow-ups" className="crm-btn-secondary !py-1.5 !px-3 text-xs">
+              Follow-ups
+            </Link>
+            <Link href="/counselling" className="crm-btn-primary !py-1.5 !px-3.5 text-xs">
+              Counselling Desk
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* EOD Attainment Action Box */}
       <div className="bg-gradient-to-r from-[#FAF6EE] via-[#F6EDE0] to-[#ECE1CF] border border-[#D97706]/25 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
