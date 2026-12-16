@@ -15,7 +15,7 @@ import {
   CalendarClock,
   Award,
   CreditCard,
-  PhoneCall,
+  Phone,
   User,
 } from "lucide-react";
 
@@ -96,7 +96,7 @@ Skillyards Admissions Committee`,
     category: "followup",
     title: "Missed Call / Callback Follow-up",
     badge: "Quick Note",
-    icon: PhoneCall,
+    icon: Phone,
     subject: "Tried connecting regarding your enquiry at Skillyards",
     body: `Hi {{candidate_name}},
 
@@ -109,54 +109,6 @@ Looking forward to connecting!
 Best,
 {{counsellor_name}}
 Skillyards Versatility`,
-  },
-  {
-    id: "fee_structure",
-    category: "finance",
-    title: "Fee Breakdown & 0% EMI Schedule",
-    badge: "Enrollment",
-    icon: CreditCard,
-    subject: "Tuition Fee Structure & 0% EMI Plans — {{course_name}}",
-    body: `Hi {{candidate_name}},
-
-As requested, here is the transparent fee breakdown and monthly installment options for {{course_name}}:
-
-💳 Payment Options:
-1. One-time upfront fee: ₹45,000 (Includes flat ₹5,000 early bird waiver)
-2. No-Cost EMI Plan:
-   • Initial Down Payment: ₹10,000
-   • Monthly EMI: ₹3,500/month (10 Months, 0% Interest)
-
-🔒 Secure Admissions Portal: https://admissions.skillyards.com/pay
-
-Let me know if you would like me to assist you with the digital EMI approval in 10 minutes!
-
-Regards,
-{{counsellor_name}} | Skillyards`,
-  },
-  {
-    id: "seat_token_reservation",
-    category: "finance",
-    title: "Reserve Cohort Seat (₹5,000 Token Hold)",
-    badge: "Immediate Action",
-    icon: CreditCard,
-    subject: "Lock In Your Cohort Seat — ₹5,000 Token Reservation for {{course_name}}",
-    body: `Hi {{candidate_name}},
-
-Seats for the upcoming {{course_name}} batch are filling fast! 🎯
-
-To guarantee your seat and lock in current early-bird tuition fees, you can reserve your spot with an initial refundable token of ₹5,000:
-
-🔒 Secure Token Checkout: https://pay.skillyards.com/token/{{candidate_code}}
-• Instant digital receipt & seat confirmation letter
-• Balance payable via 0% EMI before cohort orientation
-• 100% money-back guarantee within 7 days
-
-Please share the payment reference once completed so our admissions desk can generate your student ID!
-
-Warm regards,
-{{counsellor_name}}
-Skillyards Admissions Committee`,
   },
 ];
 

@@ -9,8 +9,6 @@ import { NewLeadModal } from "@/components/leads/NewLeadModal";
 import { Keyboard, X, ShieldAlert, ArrowRight, RotateCcw } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
-import { TelephonyProvider, useTelephony } from "@/context/TelephonyContext";
-import { SoftphoneDrawer } from "@/components/telephony/SoftphoneDrawer";
 import { CrmChatbotWidget } from "@/components/chatbot/CrmChatbotWidget";
 
 function DashboardLayoutContent({ children }) {
@@ -22,9 +20,8 @@ function DashboardLayoutContent({ children }) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
-  const { setIsSoftphoneOpen, isSoftphoneOpen, callState } = useTelephony();
 
-  // Global hotkeys: 'N' for New Lead, 'D' for Dialer, '?' for shortcuts, 'Escape' to close
+  // Global hotkeys: 'N' for New Lead, '?' for shortcuts, 'Escape' to close
   useEffect(() => {
     const handleKeyDown = (e) => {
       const activeTag = document.activeElement?.tagName;
@@ -40,14 +37,11 @@ function DashboardLayoutContent({ children }) {
         setIsModalOpen(false);
         setShowShortcutsModal(false);
         setIsMobileSidebarOpen(false);
-        if (callState === "IDLE") {
-          setIsSoftphoneOpen(false);
-        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [callState, setIsSoftphoneOpen]);
+  }, []);
 
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-[radial-gradient(135%_100%_at_50%_0%,#FFFDF9_0%,#F5E8D6_40%,#EBD8BE_75%,#DFC5A4_100%)] text-[#1C2527] selection:bg-[#D97706]/30 selection:text-[#1C2527]">
@@ -110,9 +104,6 @@ function DashboardLayoutContent({ children }) {
           </main>
         )}
       </div>
-
-      {/* Persistent Floating Softphone Widget & Disposition Runner (Disabled for now per documentation) */}
-      {/* <SoftphoneDrawer /> */}
 
       {/* Persistent Bottom-Right CRM AI Copilot Chatbot */}
       <CrmChatbotWidget />
@@ -181,9 +172,5 @@ function DashboardLayoutContent({ children }) {
 }
 
 export default function DashboardLayout({ children }) {
-  return (
-    <TelephonyProvider>
-      <DashboardLayoutContent>{children}</DashboardLayoutContent>
-    </TelephonyProvider>
-  );
+  return <DashboardLayoutContent>{children}</DashboardLayoutContent>;
 }

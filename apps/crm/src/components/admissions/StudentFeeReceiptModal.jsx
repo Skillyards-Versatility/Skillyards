@@ -121,7 +121,7 @@ export function StudentFeeReceiptModal({ isOpen, onClose, enrollment }) {
               <p className="text-[#475657] text-[11px]">Cohort Batch: <strong className="text-[#1C2527]">{enrollment.cohortName || "Weekend Live Cohort - Nov 2026"}</strong></p>
               <p className="text-[#475657] text-[11px]">Admission Counselor: <strong className="text-[#1C2527]">{enrollment.counselorName || "Priya Patel"}</strong></p>
               <p className="text-[11px] text-[#2E7559] font-semibold">
-                Status: {enrollment.paymentStatus === "fully_paid" ? "Full Fee Settled" : "Installment / EMI Active"}
+                Status: {enrollment.paymentStatus === "fully_paid" ? "Full Fee Settled" : "Partial Payment Pending"}
               </p>
             </div>
           </div>
@@ -199,7 +199,7 @@ export function StudentFeeReceiptModal({ isOpen, onClose, enrollment }) {
                     <tr className="bg-[#B07238]/10 font-bold text-[#B07238]">
                       <td className="py-2.5 px-4">Outstanding Balance Pending</td>
                       <td className="py-2.5 px-4 text-center">
-                        Due by: {enrollment.balanceDueDate || "Next Installment"}
+                        Due by: {enrollment.balanceDueDate || "Upcoming"}
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono">
                         ₹{balanceDue.toLocaleString("en-IN")}
@@ -240,7 +240,6 @@ export function StudentFeeReceiptModal({ isOpen, onClose, enrollment }) {
           <div className="text-[10px] text-[#7e939a] space-y-1 border-t border-[rgba(71,86,87,0.12)] pt-3">
             <p>1. This digital fee receipt serves as confirmed proof of enrollment in the specified Skillyards academic cohort.</p>
             <p>2. Fees once paid are non-refundable after cohort commencement per institutional admissions policy.</p>
-            <p>3. Zero-cost EMI loans are issued under institutional partner NBFC underwriting terms.</p>
           </div>
         </div>
 

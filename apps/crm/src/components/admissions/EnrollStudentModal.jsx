@@ -52,7 +52,7 @@ export function EnrollStudentModal({ isOpen, onClose, lead, onEnrollmentComplete
   const [selectedScholarshipCode, setSelectedScholarshipCode] = useState("SKY-MERIT-15");
   const [applyGst, setApplyGst] = useState(true);
   const [paymentMode, setPaymentMode] = useState("upi");
-  const [paymentSchedule, setPaymentSchedule] = useState("full"); // "full" | "installment" | "emi"
+  const [paymentSchedule, setPaymentSchedule] = useState("full"); // "full" | "partial"
   const [amountPaidToday, setAmountPaidToday] = useState(0);
   const [balanceDueDate, setBalanceDueDate] = useState("");
   const [transactionRef, setTransactionRef] = useState("");
@@ -104,10 +104,8 @@ export function EnrollStudentModal({ isOpen, onClose, lead, onEnrollmentComplete
   useEffect(() => {
     if (paymentSchedule === "full") {
       setAmountPaidToday(finalTotalAmount);
-    } else if (paymentSchedule === "installment") {
+    } else if (paymentSchedule === "partial") {
       setAmountPaidToday(Math.round(finalTotalAmount / 2));
-    } else if (paymentSchedule === "emi") {
-      setAmountPaidToday(Math.round(finalTotalAmount / 10)); // 1st EMI advance
     }
   }, [paymentSchedule, finalTotalAmount]);
 
@@ -160,7 +158,7 @@ export function EnrollStudentModal({ isOpen, onClose, lead, onEnrollmentComplete
       paymentMode,
       paymentSchedule,
       transactionRef: transactionRef || `UTR-${Date.now().toString().slice(-8)}`,
-      paymentStatus: balancePending === 0 ? "fully_paid" : paymentSchedule === "emi" ? "emi_active" : "partial_paid",
+      paymentStatus: balancePending === 0 ? "fully_paid" : "partial_paid",
       enrolledAt: new Date().toISOString(),
       createdAt: new Date().toISOString(),
     };
@@ -450,8 +448,7 @@ export function EnrollStudentModal({ isOpen, onClose, lead, onEnrollmentComplete
                   className="crm-select bg-white font-semibold"
                 >
                   <option value="full">100% Full Upfront Settlement</option>
-                  <option value="installment">Two-Part Installment Plan</option>
-                  <option value="emi">0% Interest 10-Month EMI Loan</option>
+                  <option value="partial">Partial / Split Payment</option>
                 </select>
               </div>
 
@@ -465,7 +462,6 @@ export function EnrollStudentModal({ isOpen, onClose, lead, onEnrollmentComplete
                   <option value="upi">UPI (GPay, PhonePe, Paytm)</option>
                   <option value="net_banking">Net Banking / IMPS / NEFT</option>
                   <option value="card">Debit / Credit Card</option>
-                  <option value="emi">NBFC Loan Approval (Liquiloans)</option>
                   <option value="cash">Cash / Cheque Collection</option>
                 </select>
               </div>

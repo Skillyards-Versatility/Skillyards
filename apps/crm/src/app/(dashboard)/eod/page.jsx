@@ -21,7 +21,6 @@ import {
   HelpCircle,
   Users,
   GraduationCap,
-  PhoneCall,
   Flame,
   Download,
 } from "lucide-react";

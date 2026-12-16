@@ -106,7 +106,7 @@ export function CohortDetailsDrawer({
               name: "Sneha Mukherjee",
               phone: "+91 99345 67890",
               email: "sneha.m@example.com",
-              paymentStatus: "emi_active",
+              paymentStatus: "partial_paid",
               totalAmount: 51920,
               enrolledAt: new Date(Date.now() - 8 * 86400000).toISOString(),
             },
@@ -576,15 +576,11 @@ export function CohortDetailsDrawer({
                             className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                               st.paymentStatus === "fully_paid"
                                 ? "bg-[#25D366]/10 text-[#128C7E] border-[#25D366]/30"
-                                : st.paymentStatus === "emi_active"
-                                ? "bg-[#194451]/10 text-[#194451] border-[#194451]/30"
                                 : "bg-[#D97706]/10 text-[#D97706] border-[#D97706]/30"
                             }`}
                           >
                             {st.paymentStatus === "fully_paid"
                               ? "Fully Paid"
-                              : st.paymentStatus === "emi_active"
-                              ? "0% EMI Active"
                               : "Partial Paid"}
                           </span>
                           <span className="block text-[10px] text-[#7e939a] mt-0.5">

@@ -6,7 +6,6 @@ import {
   BarChart3,
   Layers,
   Users,
-  PhoneCall,
   ShieldCheck,
   GraduationCap,
   Award,
@@ -31,7 +30,7 @@ const STAGE_META = [
     tip: "Inbound leads require immediate dial within 5-15 mins for 3x higher connect rates.",
   },
   {
-    icon: PhoneCall,
+    icon: Zap,
     gradient: "from-[#EA580C] via-[#C2410C] to-[#9A3412]",
     fillColor: "#C2410C",
     glowColor: "rgba(194, 65, 12, 0.35)",

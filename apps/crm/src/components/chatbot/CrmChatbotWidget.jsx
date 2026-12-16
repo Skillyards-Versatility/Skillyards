@@ -24,12 +24,12 @@ function createWelcomeMessage(userName, pageLabel) {
   return {
     id: "welcome-msg",
     role: "assistant",
-    content: `Namaste ${userName || "Team"}! Main **SkillYards CRM Copilot** hoon.\nAap abhi **${pageLabel}** par hain. Mujhse leads, admissions, pending EMI, EOD relief ya WhatsApp pitch ke baare me kuch bhi pooch sakte hain.`,
+    content: `Namaste ${userName || "Team"}! Main **SkillYards CRM Copilot** hoon.\nAap abhi **${pageLabel}** par hain. Mujhse leads, admissions, routing SLA, EOD relief ya WhatsApp pitch ke baare me kuch bhi pooch sakte hain.`,
     timestamp: new Date().toISOString(),
     source: "assistant",
     actions: [
       { label: "Leads Pipeline", href: "/leads" },
-      { label: "Installments Desk", href: "/installments" },
+      { label: "Admissions Desk", href: "/admissions" },
     ],
   };
 }

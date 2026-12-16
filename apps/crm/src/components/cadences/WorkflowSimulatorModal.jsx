@@ -14,9 +14,7 @@ import {
   User,
   ArrowRight,
   Sparkles,
-  PhoneCall,
 } from "lucide-react";
-import { useTelephony } from "@/context/TelephonyContext";
 
 const SAMPLE_LEADS = [
   { id: "lead-101", name: "Aarav Sharma", phone: "+91 98765 43210", course: "Full Stack Web Development (MERN)" },
@@ -26,7 +24,6 @@ const SAMPLE_LEADS = [
 ];
 
 export function WorkflowSimulatorModal({ isOpen, onClose, onSimulationSuccess }) {
-  const { startCall } = useTelephony();
   const [selectedLead, setSelectedLead] = useState(SAMPLE_LEADS[0]);
   const [simulationState, setSimulationState] = useState("IDLE"); // 'IDLE' | 'RUNNING' | 'COMPLETED'
   const [activeStepIndex, setActiveStepIndex] = useState(0);
@@ -282,23 +279,7 @@ export function WorkflowSimulatorModal({ isOpen, onClose, onSimulationSuccess })
 
                     {log.taskCreated && (
                       <div className="ml-6 p-2 rounded-lg bg-[#2E7559]/20 border border-[#2E7559]/40 text-[10.5px] text-[#10b981] flex items-center justify-between font-sans">
-                        <span>✅ Task successfully injected into Dialer Queue & Follow-ups desk!</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onClose();
-                            startCall({
-                              leadId: selectedLead.id,
-                              name: selectedLead.name,
-                              phone: selectedLead.phone,
-                              courseInterest: selectedLead.course,
-                            });
-                          }}
-                          className="px-2.5 py-1 rounded-md bg-[#2E7559] hover:bg-[#25634b] text-white font-bold flex items-center gap-1 text-[10px] cursor-pointer"
-                        >
-                          <PhoneCall className="w-3 h-3" />
-                          <span>1-Click Call Now</span>
-                        </button>
+                        <span>✅ Task successfully injected into Follow-ups desk!</span>
                       </div>
                     )}
                   </div>

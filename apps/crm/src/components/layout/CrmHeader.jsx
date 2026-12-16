@@ -17,69 +17,56 @@ import {
   X,
   Keyboard,
   Menu,
-  PhoneCall,
+  Flame,
+  ShieldAlert,
+  RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { useTelephony } from "@/context/TelephonyContext";
 import { CRM_PERSONAS } from "@/lib/permissions";
+import {
+  buildLiveCrmAlerts,
+  loadReadAlertIds,
+  saveReadAlertIds,
+  loadDismissedAlertIds,
+  saveDismissedAlertIds,
+} from "@/lib/alertsEngine";
 
-const DEMO_NOTIFICATIONS = [
-  {
-    id: "n-1",
-    title: "Overdue Callback Required",
-    description: "Divya Nair requested an urgent evening callback.",
-    time: "3h ago",
-    unread: true,
-    href: "/follow-ups",
-    icon: CalendarClock,
-    iconColor: "text-[#C3473C]",
-    iconBg: "bg-[#C3473C]/15",
+const ALERT_STYLE_MAP = {
+  sla: {
+    icon: ShieldAlert,
+    iconColor: "text-rose-700",
+    iconBg: "bg-rose-100",
+    badgeClass: "bg-rose-100 text-rose-800 border-rose-200",
   },
-  {
-    id: "n-2",
-    title: "Counselling Session Due Today",
-    description: "Aarav Sharma scheduled for Full Stack MERN consultation.",
-    time: "4h ago",
-    unread: true,
-    href: "/counselling",
+  hot_lead: {
+    icon: Flame,
+    iconColor: "text-[#D97706]",
+    iconBg: "bg-amber-100",
+    badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
+  },
+  counselling: {
     icon: GraduationCap,
     iconColor: "text-[#2E7559]",
-    iconBg: "bg-[#2E7559]/15",
+    iconBg: "bg-emerald-100",
+    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200",
   },
-  {
-    id: "n-3",
-    title: "Unassigned Queue Prospects",
-    description: "3 new walk-in prospects waiting in the distribution queue.",
-    time: "5h ago",
-    unread: false,
-    href: "/queue",
-    icon: Users,
-    iconColor: "text-[#D97706]",
-    iconBg: "bg-[#D97706]/15",
+  followup: {
+    icon: CalendarClock,
+    iconColor: "text-[#C3473C]",
+    iconBg: "bg-rose-100",
+    badgeClass: "bg-rose-100 text-rose-800 border-rose-200",
   },
-  {
-    id: "n-4",
-    title: "EOD Filing Reminder",
-    description: "Daily dial and connect actuals target locks at 8:00 PM.",
-    time: "6h ago",
-    unread: false,
-    href: "/eod",
-    icon: FileSpreadsheet,
-    iconColor: "text-[#B07238]",
-    iconBg: "bg-[#B07238]/15",
-  },
-];
+};
 
 export function CrmHeader({ onNewLeadClick, onMenuToggle, isMobileSidebarOpen }) {
   const router = useRouter();
   const { permissions, isPersonaPreview, switchPersona } = useAuth();
-  const { setIsSoftphoneOpen, isSoftphoneOpen, callState } = useTelephony();
-  const isCallActive = ["DIALING", "RINGING", "CONNECTED", "ENDED"].includes(callState);
   const [searchQuery, setSearchQuery] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
   const [showRoleSwitcher, setShowRoleSwitcher] = useState(false);
   const [showMobileSearch, setShowMobileSearch] = useState(false);
-  const [notifications, setNotifications] = useState(DEMO_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState([]);
+  const [alertFilter, setAlertFilter] = useState("all");
   const [personaToast, setPersonaToast] = useState(null);
 
   const searchInputRef = useRef(null);
@@ -87,7 +74,24 @@ export function CrmHeader({ onNewLeadClick, onMenuToggle, isMobileSidebarOpen })
   const roleRef = useRef(null);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
+  const criticalUnread = notifications.some((n) => n.unread && n.severity === "critical");
   const activePersona = permissions?.persona || CRM_PERSONAS[0];
+
+  const refreshAlerts = () => {
+    setNotifications(buildLiveCrmAlerts(Date.now()));
+  };
+
+  useEffect(() => {
+    refreshAlerts();
+    const timer = setInterval(refreshAlerts, 30000);
+    window.addEventListener("skillyards-crm-alerts-updated", refreshAlerts);
+    window.addEventListener("storage", refreshAlerts);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("skillyards-crm-alerts-updated", refreshAlerts);
+      window.removeEventListener("storage", refreshAlerts);
+    };
+  }, []);
 
   // Global hotkey '/' to focus search input
   useEffect(() => {
@@ -134,8 +138,36 @@ export function CrmHeader({ onNewLeadClick, onMenuToggle, isMobileSidebarOpen })
   };
 
   const handleMarkAllRead = () => {
+    const readSet = loadReadAlertIds();
+    notifications.forEach((n) => readSet.add(n.id));
+    saveReadAlertIds(readSet);
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
   };
+
+  const handleMarkOneRead = (alertId) => {
+    const readSet = loadReadAlertIds();
+    readSet.add(alertId);
+    saveReadAlertIds(readSet);
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === alertId ? { ...n, unread: false } : n))
+    );
+  };
+
+  const handleDismissAlert = (e, alertId) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const dismissed = loadDismissedAlertIds();
+    dismissed.add(alertId);
+    saveDismissedAlertIds(dismissed);
+    setNotifications((prev) => prev.filter((n) => n.id !== alertId));
+  };
+
+  const filteredNotifications = notifications.filter((n) => {
+    if (alertFilter === "sla") return n.category === "sla" || n.category === "hot_lead";
+    if (alertFilter === "counselling") return n.category === "counselling";
+    if (alertFilter === "ops") return n.category === "followup";
+    return true;
+  });
 
   return (
     <header className="h-16 px-3 sm:px-6 bg-gradient-to-r from-[#EFE0CC] via-[#F6ECE0] to-[#FFFDF9] border-b border-[#D97706]/30 flex items-center justify-between sticky top-0 z-40 shadow-[0_4px_20px_-3px_rgba(217,119,6,0.12)] w-full backdrop-blur-md">
@@ -311,105 +343,161 @@ export function CrmHeader({ onNewLeadClick, onMenuToggle, isMobileSidebarOpen })
           )}
         </div>
 
-        {/* Notifications Dropdown */}
+        {/* Real-Time Notification & SLA Alert Center */}
         <div className="relative" ref={notifRef}>
           <button
             type="button"
-            onClick={() => setShowNotifications((prev) => !prev)}
-            aria-label="View notifications"
+            onClick={() => {
+              setShowRoleSwitcher(false);
+              refreshAlerts();
+              setShowNotifications((prev) => !prev);
+            }}
+            aria-label="View SLA and activity alerts"
             className="p-2 relative text-[#D97706] hover:text-[#B45309] bg-gradient-to-b from-white to-[#FAF4EB] hover:from-white hover:to-[#F5EADB] border border-[#D97706]/25 rounded-xl transition-all active:scale-95 cursor-pointer shadow-xs"
-            title="Activity Notifications"
+            title="Real-Time SLA & Activity Alert Center"
           >
-            <Bell className="w-4 h-4" />
+            <Bell className={`w-4 h-4 ${criticalUnread ? "animate-pulse" : ""}`} />
             {unreadCount > 0 && (
-              <span className="w-2 h-2 rounded-full bg-[#D97706] absolute top-2 right-2 ring-2 ring-[#F6E3CC] shadow-[0_0_6px_rgba(217,119,6,0.6)]" />
+              <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-rose-600 text-white text-[9.5px] font-extrabold flex items-center justify-center absolute -top-1 -right-1 ring-2 ring-[#FFFDF9] shadow-sm">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
             )}
           </button>
 
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-88 max-w-sm bg-[#FAF6EE] border border-[rgba(71,86,87,0.2)] rounded-2xl shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-[410px] max-w-md bg-[#FAF6EE] border border-[rgba(71,86,87,0.24)] rounded-2xl shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="flex items-center justify-between pb-2 mb-2 border-b border-[rgba(71,86,87,0.12)] px-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-[#1C2527]">Notifications</span>
+                  <span className="text-xs font-extrabold text-[#1C2527]">
+                    SLA &amp; Alert Center
+                  </span>
                   {unreadCount > 0 && (
-                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-[#D97706] text-white">
-                      {unreadCount} new
+                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-rose-600 text-white">
+                      {unreadCount} live
                     </span>
                   )}
                 </div>
-                {unreadCount > 0 && (
+                <div className="flex items-center gap-2">
                   <button
-                    onClick={handleMarkAllRead}
-                    className="text-[10.5px] text-[#D97706] hover:text-[#B45309] hover:underline font-semibold"
+                    type="button"
+                    onClick={refreshAlerts}
+                    className="p-1 rounded hover:bg-black/5 text-[#5A6E71] cursor-pointer"
+                    title="Refresh live alerts"
                   >
-                    Mark all read
+                    <RefreshCw className="w-3 h-3" />
                   </button>
-                )}
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleMarkAllRead}
+                      className="text-[10.5px] text-[#D97706] hover:text-[#B45309] hover:underline font-semibold cursor-pointer"
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Category Tabs */}
+              <div className="flex items-center gap-1 mb-2 px-0.5 overflow-x-auto">
+                {[
+                  { key: "all", label: "All" },
+                  { key: "sla", label: "SLA & Hot Leads" },
+                  { key: "counselling", label: "Counselling" },
+                  { key: "ops", label: "Follow-ups" },
+                ].map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setAlertFilter(tab.key)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                      alertFilter === tab.key
+                        ? "bg-[#0c1316] text-white"
+                        : "bg-white text-[#5A6E71] hover:text-[#1C2527] border border-[rgba(71,86,87,0.14)]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
 
               <div className="space-y-1.5 max-h-80 overflow-y-auto">
-                {notifications.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      onClick={() => setShowNotifications(false)}
-                      className={`block p-2.5 rounded-xl border transition-all ${item.unread
-                        ? "bg-white border-[rgba(71,86,87,0.2)] shadow-xs"
-                        : "bg-white/50 border-transparent hover:bg-white"
+                {filteredNotifications.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-[#5A6E71]">
+                    All caught up! No pending SLA alerts in this filter.
+                  </div>
+                ) : (
+                  filteredNotifications.map((item) => {
+                    const style = ALERT_STYLE_MAP[item.category] || ALERT_STYLE_MAP.sla;
+                    const Icon = style.icon;
+                    return (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        onClick={() => {
+                          handleMarkOneRead(item.id);
+                          setShowNotifications(false);
+                        }}
+                        className={`block p-2.5 rounded-xl border transition-all group ${
+                          item.unread
+                            ? "bg-white border-[rgba(71,86,87,0.22)] shadow-xs"
+                            : "bg-white/55 border-transparent hover:bg-white"
                         }`}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <div className={`w-7 h-7 rounded-lg ${item.iconBg} ${item.iconColor} flex items-center justify-center shrink-0 mt-0.5`}>
-                          <Icon className="w-3.5 h-3.5" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-1">
-                            <p className="text-xs font-bold text-[#1C2527] truncate">{item.title}</p>
-                            <span className="text-[10px] text-[#7e939a] shrink-0">{item.time}</span>
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <div className={`w-7 h-7 rounded-lg ${style.iconBg} ${style.iconColor} flex items-center justify-center shrink-0 mt-0.5`}>
+                            <Icon className="w-3.5 h-3.5" />
                           </div>
-                          <p className="text-[11px] text-[#5A6E71] mt-0.5 line-clamp-2 leading-relaxed">
-                            {item.description}
-                          </p>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className={`px-1.5 py-0.2 rounded border text-[9px] font-extrabold tracking-wide ${style.badgeClass}`}>
+                                {item.badge}
+                              </span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <span className="text-[10px] text-[#7e939a]">{item.timeLabel}</span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleDismissAlert(e, item.id)}
+                                  className="opacity-0 group-hover:opacity-100 p-0.5 rounded hover:bg-black/5 text-[#7e939a] hover:text-[#1C2527]"
+                                  title="Dismiss alert"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+                            <p className="text-xs font-bold text-[#1C2527] mt-1 truncate">
+                              {item.title}
+                            </p>
+                            <p className="text-[11px] text-[#5A6E71] mt-0.5 line-clamp-2 leading-relaxed">
+                              {item.description}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    </Link>
-                  );
-                })}
+                      </Link>
+                    );
+                  })
+                )}
               </div>
 
-              <div className="pt-2 mt-2 border-t border-[rgba(71,86,87,0.1)] text-center">
+              <div className="pt-2 mt-2 border-t border-[rgba(71,86,87,0.1)] flex items-center justify-between px-1">
+                <Link
+                  href="/routing"
+                  onClick={() => setShowNotifications(false)}
+                  className="text-[11px] font-bold text-[#2E7559] hover:underline"
+                >
+                  SLA &amp; Routing Rules
+                </Link>
                 <Link
                   href="/follow-ups"
                   onClick={() => setShowNotifications(false)}
                   className="text-[11px] font-bold text-[#D97706] hover:text-[#B45309] hover:underline"
                 >
-                  View All Action Reminders →
+                  Follow-up Agenda →
                 </Link>
               </div>
             </div>
           )}
         </div>
-
-        {/* WebRTC Softphone Dialer Toggle */}
-        <button
-          type="button"
-          onClick={() => setIsSoftphoneOpen((prev) => !prev)}
-          aria-label="Toggle Softphone Dialer"
-          className={`p-2 relative rounded-xl transition-all cursor-pointer active:scale-95 ${isCallActive
-            ? "bg-rose-500 text-white animate-pulse shadow-md shadow-rose-500/30"
-            : isSoftphoneOpen
-              ? "bg-[#D97706] text-white shadow-xs"
-              : "text-[#D97706] hover:text-[#B45309] hover:bg-white/80"
-            }`}
-          title="Toggle WebRTC Softphone (Hotkey: D)"
-        >
-          <PhoneCall className="w-4 h-4" />
-          {isCallActive && (
-            <span className="w-2 h-2 rounded-full bg-emerald-400 absolute top-1.5 right-1.5 ring-2 ring-white animate-ping" />
-          )}
-        </button>
 
         {/* Fast Action */}
         <button

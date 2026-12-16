@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { crmApi } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { useTelephony } from "@/context/TelephonyContext";
 
 const FALLBACK_FOLLOW_UPS_DATA = {
   counts: { overdue: 1, dueToday: 2, upcoming: 1, completed: 1, totalActive: 4 },
@@ -44,7 +43,7 @@ const FALLBACK_FOLLOW_UPS_DATA = {
       leadPhone: "+91 98765 43210",
       telecallerName: "Priya Patel",
       callbackAt: new Date(Date.now() + 3600000 * 2).toISOString(),
-      notes: "Verify parent consent for Full Stack MERN program and installment details.",
+      notes: "Verify parent consent for Full Stack MERN program and tuition details.",
       status: "scheduled",
     },
     {
@@ -87,7 +86,6 @@ const FALLBACK_FOLLOW_UPS_DATA = {
 
 export default function FollowUpsPage() {
   const { user } = useAuth();
-  const { startCall } = useTelephony();
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({
@@ -475,25 +473,6 @@ export default function FollowUpsPage() {
                 <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                   {!isCompleted && (
                     <>
-                      {task.leadPhone && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            startCall({
-                              leadId: task.leadId,
-                              name: task.leadFullName,
-                              phone: task.leadPhone,
-                              courseInterest: "Scheduled Callback",
-                            })
-                          }
-                          className="crm-btn-call shadow-xs cursor-pointer"
-                          title="Call with Softphone"
-                        >
-                          <Phone className="w-3.5 h-3.5" />
-                          <span>Call</span>
-                        </button>
-                      )}
-
                       <button
                         onClick={() => handleOpenCompleteModal(task)}
                         className="crm-btn-primary !py-1.5 !px-3 shadow-xs"

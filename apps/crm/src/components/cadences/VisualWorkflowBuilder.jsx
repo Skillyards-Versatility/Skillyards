@@ -20,12 +20,9 @@ import {
   Filter,
   Users,
   Send,
-  PhoneCall,
 } from "lucide-react";
-import { useTelephony } from "@/context/TelephonyContext";
 
 export function VisualWorkflowBuilder({ onOpenSimulator }) {
-  const { startCall } = useTelephony();
   const [selectedNode, setSelectedNode] = useState("whatsapp_welcome");
   const [activeRecipe, setActiveRecipe] = useState("zero_drop");
   const [copiedText, setCopiedText] = useState(false);
@@ -398,8 +395,8 @@ export function VisualWorkflowBuilder({ onOpenSimulator }) {
             {(selectedNode === "branch_no" || selectedNode === "condition_check") && (
               <div className="space-y-3.5 animate-fadeIn">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#C3473C]">
-                  <PhoneCall className="w-4 h-4" />
-                  <span>Automated Telephony Task Injection</span>
+                  <AlertCircle className="w-4 h-4" />
+                  <span>Automated Follow-up Task Injection</span>
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs space-y-2">
