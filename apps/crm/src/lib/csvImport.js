@@ -109,38 +109,22 @@ export function autoMapHeaders(csvHeaders = [], fieldsConfig = []) {
     norm: normalizeHeaderKey(h),
   }));
 
-  const mapping = {};
-  const usedHeaders = new Set();
-
-  for (const field of fieldsConfig) {
-    const candidates = [
-      field.key,
-      field.label,
-      ...(field.aliases || []),
-    ].map(normalizeHeaderKey);
-
-    // 1. Exact normalized match
-    let match = normalizedCsv.find(
-      (c) => !usedHeaders.has(c.raw) && candidates.includes(c.norm)
-    );
-
-    // 2. Partial contains match if no exact match
-    if (!match) {
-      match = normalizedCsv.find(
-        (c) =>
-          !usedHeaders.has(c.raw) &&
-          candidates.some((cand) => cand && c.norm.includes(cand))
-      );
-    }
-
-    if (match) {
-      mapping[field.key] = match.raw;
-      usedHeaders.add(match.raw);
-    } else {
-      mapping[field.key] = "";
+  const mapping = Object.fromEntries(fieldsConfig.map(field => [field.key, ""]));
+  const used = new Set();
+  // Reserve every exact match before attempting a partial match on any field.
+  for (const exact of [true, false]) {
+    for (const field of fieldsConfig) {
+      if (mapping[field.key]) continue;
+      const aliases = [field.key, field.label, ...(field.aliases || [])]
+        .map(normalizeHeaderKey).filter(Boolean);
+      const matches = normalizedCsv.filter(header => !used.has(header.raw) &&
+        aliases.some(alias => exact ? header.norm === alias : header.norm.includes(alias)));
+      if (matches.length === 1) {
+        mapping[field.key] = matches[0].raw;
+        used.add(matches[0].raw);
+      }
     }
   }
-
   return mapping;
 }
 
@@ -176,7 +160,7 @@ export function buildMappedRows(
     const phoneKey = normalizePhoneKey(phoneVal);
     let isDuplicate = false;
 
-    if (phoneKey) {
+    if (phoneKey && !errors.length) {
       if (existingPhoneSet.has(phoneKey) || seenInFile.has(phoneKey)) {
         isDuplicate = true;
       } else {

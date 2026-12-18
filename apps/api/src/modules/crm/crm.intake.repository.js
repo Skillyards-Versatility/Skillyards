@@ -12,7 +12,7 @@ import { eq, or, and, isNull, desc, sql } from "drizzle-orm";
 /**
  * Find active candidate leads matching normalized phone or email
  */
-export async function findCandidateLeadsByContact({ normalizedPhone, normalizedEmail }) {
+export async function findCandidateLeadsByContact({ normalizedPhone, normalizedEmail }, connection = db) {
   const conditions = [];
 
   if (normalizedPhone) {
@@ -25,7 +25,7 @@ export async function findCandidateLeadsByContact({ normalizedPhone, normalizedE
   if (conditions.length === 0) return [];
 
   // Exclude already merged leads
-  return await db
+  return await connection
     .select({
       id: leads.id,
       fullName: leads.fullName,
@@ -43,8 +43,8 @@ export async function findCandidateLeadsByContact({ normalizedPhone, normalizedE
 /**
  * Insert enquiry with enriched CRM fields
  */
-export async function insertEnquiryWithCrmFields(enquiryData) {
-  const [created] = await db
+export async function insertEnquiryWithCrmFields(enquiryData, connection = db) {
+  const [created] = await connection
     .insert(enquiries)
     .values({
       firstName: enquiryData.firstName,
@@ -73,8 +73,8 @@ export async function insertDuplicateReview({
   confidenceCategory,
   matchingEvidence,
   status = "pending",
-}) {
-  const [created] = await db
+}, connection = db) {
+  const [created] = await connection
     .insert(leadDuplicateReviews)
     .values({
       enquiryId: enquiryId || null,
@@ -196,8 +196,8 @@ export async function insertMergeHistory({
 /**
  * Check idempotency cache
  */
-export async function findIdempotencyRecord(scope, idempotencyKey) {
-  const [record] = await db
+export async function findIdempotencyRecord(scope, idempotencyKey, connection = db) {
+  const [record] = await connection
     .select()
     .from(crmIdempotencyKeys)
     .where(
@@ -222,9 +222,8 @@ export async function saveIdempotencyRecord({
   responseStatus = 200,
   responseSnapshot,
   expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
-}) {
-  try {
-    await db.insert(crmIdempotencyKeys).values({
+}, connection = db) {
+  await connection.insert(crmIdempotencyKeys).values({
       scope,
       idempotencyKey,
       requestHash,
@@ -234,7 +233,4 @@ export async function saveIdempotencyRecord({
       responseSnapshot,
       expiresAt,
     });
-  } catch (err) {
-    console.error("Failed to persist idempotency key:", err);
-  }
 }

@@ -1,6 +1,5 @@
 import { getRequestContext } from "./auth";
 import { checkRateLimit, DEFAULT_RATE_LIMIT } from "./rateLimiter";
-import { canAccessReceipt } from "./permissions.js"; // This will be generalized later
 import { corsHeaders } from "../utils/cors";
 
 /**
@@ -81,7 +80,8 @@ export function createProtectedRoute(arg1, arg2 = {}) {
       const session = ctx.session || {};
       const ip =
         req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anon";
-      const resourceId = (await context?.params)?.id;
+      const params = await context?.params;
+      const resourceId = params?.id;
 
       const limits = rateLimit || DEFAULT_RATE_LIMIT;
       const identity = session.userId
@@ -131,7 +131,7 @@ export function createProtectedRoute(arg1, arg2 = {}) {
       }
 
       // 4. ── AUTHORIZATION (Policy Engine) ──
-      const { authorized, reason } = policy(ctx.session, resource, req);
+      const { authorized, reason } = await policy(ctx.session, resource, req);
 
       ctx.log("AUTHZ_DECISION", {
         userId: session.userId || "anonymous",
@@ -149,7 +149,7 @@ export function createProtectedRoute(arg1, arg2 = {}) {
       }
 
       // 5. ── SUCCESS: Proceed to handler ──
-      const response = await handler(req, { context, ctx, resource });
+      const response = await handler(req, { context, params, ctx, resource });
 
       // ── CORS PRESERVATION ──
       // Ensure successful responses also carry the necessary CORS headers

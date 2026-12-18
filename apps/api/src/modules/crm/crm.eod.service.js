@@ -6,7 +6,7 @@ import {
   users,
   crmAuditEvents,
 } from "@repo/db/schema";
-import { eq, and, desc, gte, lte, sql } from "drizzle-orm";
+import { eq, and, desc, gte, lte, lt, sql } from "drizzle-orm";
 import { getIstDate, isIstBeforeCutoff, isIstSunday } from "@/lib/ist.js";
 import { recordAuditEvent } from "./crm.lead.repository";
 import { ROLES } from "@/lib/permissions";
@@ -71,13 +71,13 @@ export function calculateAttainment({ actuals, targets }) {
     parseFloat(actuals.talkTimeMinutes) || 0
   );
 
-  const dialTarget = targets.dialTarget || 1;
-  const connectTarget = targets.connectTarget || 1;
-  const talkTargetMinutes = targets.talkTimeTargetMinutes || 90;
+  const dialTarget = targets.dialTarget ?? 1;
+  const connectTarget = targets.connectTarget ?? 1;
+  const talkTargetMinutes = targets.talkTimeTargetMinutes ?? 90;
 
-  const dialAttainmentPct = Math.round((dials / dialTarget) * 1000) / 10;
-  const connectAttainmentPct = Math.round((connects / connectTarget) * 1000) / 10;
-  const talkTimeAttainmentPct =
+  const dialAttainmentPct = dialTarget === 0 ? null : Math.round((dials / dialTarget) * 1000) / 10;
+  const connectAttainmentPct = connectTarget === 0 ? null : Math.round((connects / connectTarget) * 1000) / 10;
+  const talkTimeAttainmentPct = talkTargetMinutes === 0 ? null :
     Math.round((talkTimeMinutes / talkTargetMinutes) * 1000) / 10;
 
   const targetMet =
@@ -159,8 +159,8 @@ export async function getEodPreviewService({ userId, date, sessionUser = {} }) {
   const targets = calculateEodTargets(completedCounselling, DEFAULT_EOD_CONFIG);
 
   // 4. Auto-aggregate actuals from CRM followUps / call logs on that date
-  const startOfDay = `${targetDate}T00:00:00Z`;
-  const endOfDay = `${targetDate}T23:59:59.999Z`;
+  const startOfDay = new Date(`${targetDate}T00:00:00+05:30`);
+  const endOfDay = new Date(startOfDay.getTime() + 86400000);
 
   let callStats = { totalDials: 0, totalConnects: 0, totalDurationSeconds: 0 };
   if (isValidUuid(targetUserId)) {
@@ -175,8 +175,9 @@ export async function getEodPreviewService({ userId, date, sessionUser = {} }) {
         .where(
           and(
             eq(followUps.telecallerId, targetUserId),
-            gte(followUps.contactedAt, new Date(startOfDay)),
-            lte(followUps.contactedAt, new Date(endOfDay))
+            eq(followUps.isTraining, false),
+            gte(followUps.contactedAt, startOfDay),
+            lt(followUps.contactedAt, endOfDay)
           )
         );
       if (stats) {

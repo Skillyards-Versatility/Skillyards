@@ -1,11 +1,10 @@
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { canAccessCrm, canUseCrm } from "@/modules/crm/crm.permissions";
 import {
   getCounsellingSessionsService,
   createCounsellingSessionService,
 } from "@/modules/crm/crm.counselling.service";
 import { success, error } from "@/utils/response";
-import { ROLES } from "@/lib/permissions";
 
 async function getCounsellingHandler(req, { ctx }) {
   try {
@@ -24,15 +23,7 @@ async function getCounsellingHandler(req, { ctx }) {
       limit: searchParams.get("limit") || 25,
     };
 
-    const isElevated =
-      [ROLES.ADMIN, ROLES.MANAGER].includes(ctx.session?.role) ||
-      ctx.session?.crmRoles?.includes("crm_admin") ||
-      ctx.session?.crmRoles?.includes("sales_manager");
-
-    const userScope = {
-      scopedToUser: !isElevated && searchParams.get("scope") !== "all",
-      userId: ctx.session?.userId,
-    };
+    const userScope = { ...ctx.session, scopedToUser: ctx.session.scopedToUser || searchParams.get("scope") === "my" };
 
     const result = await getCounsellingSessionsService({
       userScope,
@@ -73,7 +64,7 @@ async function postCounsellingHandler(req, { ctx }) {
 }
 
 export const GET = createProtectedRoute(getCounsellingHandler, {
-  policy: canAccessCrm,
+  policy: canUseCrm,
 });
 
 export const POST = createProtectedRoute(postCounsellingHandler, {

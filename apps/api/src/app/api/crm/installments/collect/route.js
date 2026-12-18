@@ -2,7 +2,7 @@ import { db } from "@repo/db";
 import { students, payments, installments, crmAuditEvents } from "@repo/db/schema";
 import { eq } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 import { runtimeInstallments } from "../route";
 
@@ -126,4 +126,4 @@ async function collectInstallmentHandler(req, { ctx }) {
   }
 }
 
-export const POST = createProtectedRoute(collectInstallmentHandler, { policy: canAccessCrm });
+export const POST = createProtectedRoute(collectInstallmentHandler, { policy: crmReleaseHold });

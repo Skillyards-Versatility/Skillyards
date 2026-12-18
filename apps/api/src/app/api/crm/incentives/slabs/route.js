@@ -1,7 +1,7 @@
 import { db } from "@repo/db";
 import { crmAuditEvents } from "@repo/db/schema";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 import { COMMISSION_SLABS } from "../route";
 
@@ -49,5 +49,5 @@ async function updateSlabsHandler(req, { ctx }) {
   }
 }
 
-export const GET = createProtectedRoute(canAccessCrm, getSlabsHandler);
-export const PUT = createProtectedRoute(canAccessCrm, updateSlabsHandler);
+export const GET = createProtectedRoute(crmReleaseHold, getSlabsHandler);
+export const PUT = createProtectedRoute(crmReleaseHold, updateSlabsHandler);

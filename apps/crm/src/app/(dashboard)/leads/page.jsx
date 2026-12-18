@@ -26,18 +26,7 @@ import {
 import { crmApi } from "@/lib/api";
 import { getStatusBadgeClass, formatStatusLabel } from "@/lib/status";
 import { useAuth } from "@/context/AuthContext";
-import { BulkOutreachModal } from "@/components/leads/BulkOutreachModal";
-import { MultiChannelOutreachModal } from "@/components/leads/MultiChannelOutreachModal";
-import { EnrollInCadenceModal } from "@/components/cadences/EnrollInCadenceModal";
 import CsvImportModal from "@/components/common/CsvImportModal";
-import { calculateLeadPropensityScore } from "@/lib/leadIntelligence";
-import {
-  loadRoutingConfig,
-  saveRoutingConfig,
-  assignLeadWithConfig,
-  appendRoutingLogs,
-} from "@/lib/leadRoutingEngine";
-
 const STATUS_TABS = [
   { label: "All Leads", value: "" },
   { label: "New", value: "new" },
@@ -56,101 +45,14 @@ const ALL_STATUSES = [
   { value: "counselling_scheduled", label: "Counselling Scheduled" },
   { value: "counselled", label: "Counselled" },
   { value: "qualified", label: "Qualified" },
-  { value: "converted", label: "Converted" },
   { value: "cold", label: "Cold" },
   { value: "lost", label: "Lost" },
-];
-
-const STAFF_MEMBERS = [
-  { id: "user-1", name: "Priya Patel", role: "Senior Counsellor" },
-  { id: "user-2", name: "Vikram Malhotra", role: "Sales Rep" },
-  { id: "user-3", name: "Amit Kumar", role: "Admissions Lead" },
-];
-
-const DEMO_LEADS = [
-  {
-    id: "lead-101",
-    fullName: "Aarav Sharma",
-    normalizedPhone: "+91 98765 43210",
-    normalizedEmail: "aarav.sharma@example.com",
-    status: "counselling_scheduled",
-    assignedToUserName: "Priya Patel",
-    assignedToUserId: "user-1",
-    createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-    enquiryCourse: "Full Stack Web Development",
-  },
-  {
-    id: "lead-102",
-    fullName: "Ananya Iyer",
-    normalizedPhone: "+91 98123 45678",
-    normalizedEmail: "ananya.iyer@example.com",
-    status: "new",
-    assignedToUserName: "Vikram Malhotra",
-    assignedToUserId: "user-2",
-    createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
-    enquiryCourse: "Data Science & AI",
-  },
-  {
-    id: "lead-103",
-    fullName: "Rohan Verma",
-    normalizedPhone: "+91 97234 56789",
-    normalizedEmail: "rohan.v@example.com",
-    status: "contacted",
-    assignedToUserName: "Priya Patel",
-    assignedToUserId: "user-1",
-    createdAt: new Date(Date.now() - 3600000 * 8).toISOString(),
-    enquiryCourse: "Cloud & DevOps Engineering",
-  },
-  {
-    id: "lead-104",
-    fullName: "Sneha Mukherjee",
-    normalizedPhone: "+91 99345 67890",
-    normalizedEmail: "sneha.m@example.com",
-    status: "qualified",
-    assignedToUserName: "Amit Kumar",
-    assignedToUserId: "user-3",
-    createdAt: new Date(Date.now() - 3600000 * 16).toISOString(),
-    enquiryCourse: "Cybersecurity Analyst Cohort",
-  },
-  {
-    id: "lead-105",
-    fullName: "Kabir Mehta",
-    normalizedPhone: "+91 98456 78901",
-    normalizedEmail: "kabir.m@example.com",
-    status: "converted",
-    assignedToUserName: "Priya Patel",
-    assignedToUserId: "user-1",
-    createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-    enquiryCourse: "Full Stack Web Development",
-  },
-  {
-    id: "lead-106",
-    fullName: "Divya Nair",
-    normalizedPhone: "+91 97567 89012",
-    normalizedEmail: "divya.nair@example.com",
-    status: "follow_up",
-    assignedToUserName: "Vikram Malhotra",
-    assignedToUserId: "user-2",
-    createdAt: new Date(Date.now() - 3600000 * 36).toISOString(),
-    enquiryCourse: "UI/UX & Product Design",
-  },
-  {
-    id: "lead-107",
-    fullName: "Aditya Roy",
-    normalizedPhone: "+91 98678 90123",
-    normalizedEmail: "aditya.roy@example.com",
-    status: "lost",
-    assignedToUserName: "Amit Kumar",
-    assignedToUserId: "user-3",
-    createdAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-    enquiryCourse: "Python Data Engineering",
-  },
 ];
 
 export default function LeadsDirectoryPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, permissions } = useAuth();
+  const { permissions } = useAuth();
   const [leads, setLeads] = useState([]);
   const [statusFilter, setStatusFilter] = useState(() => searchParams.get("status") || "");
   const [search, setSearch] = useState(() => searchParams.get("search") || "");
@@ -167,13 +69,10 @@ export default function LeadsDirectoryPage() {
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
   const [isBulkAssignModalOpen, setIsBulkAssignModalOpen] = useState(false);
-  const [targetAssigneeId, setTargetAssigneeId] = useState("user-1");
+  const [targetAssigneeId, setTargetAssigneeId] = useState("");
+  const [staffMembers, setStaffMembers] = useState([]);
   const [isUpdatingAssign, setIsUpdatingAssign] = useState(false);
 
-  const [isBulkOutreachModalOpen, setIsBulkOutreachModalOpen] = useState(false);
-  const [isBulkCadenceModalOpen, setIsBulkCadenceModalOpen] = useState(false);
-  const [cadencesList, setCadencesList] = useState([]);
-  const [outreachLead, setOutreachLead] = useState(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   // Toast feedback state
@@ -184,124 +83,50 @@ export default function LeadsDirectoryPage() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const deduplicateById = (list = []) => {
-    const seen = new Set();
-    const result = [];
-    for (const item of list) {
-      if (!item?.id || seen.has(item.id)) continue;
-      seen.add(item.id);
-      result.push(item);
-    }
-    return result;
-  };
-
-  const getDemoDataset = () => {
-    if (typeof window !== "undefined") {
-      try {
-        const stored = JSON.parse(localStorage.getItem("skillyards_custom_leads") || "[]");
-        const queueMap = JSON.parse(localStorage.getItem("skillyards_queue_assignments_v1") || "{}");
-        const customArr = Array.isArray(stored) ? stored : [];
-        const merged = deduplicateById([...customArr, ...DEMO_LEADS]);
-        return merged.map((lead) => {
-          const qa = queueMap?.[lead.id];
-          if (qa?.assignedToUserName) {
-            return {
-              ...lead,
-              assignedToUserId: qa.assignedToUserId || lead.assignedToUserId,
-              assignedToUserName: qa.assignedToUserName,
-            };
-          }
-          return lead;
-        });
-      } catch (_) {}
-    }
-    return DEMO_LEADS;
-  };
-
-  const fetchLeads = async () => {
-    try {
-      setLoading(true);
-      const res = await crmApi.getLeads({
-        status: statusFilter || undefined,
-        search: search || undefined,
-        limit: 50,
-      });
-      if (res?.items && res.items.length > 0) {
-        setLeads(res.items);
-        setTotal(res.pagination?.total || res.items.length);
-      } else {
-        let filtered = getDemoDataset();
-        if (statusFilter) {
-          filtered = filtered.filter((l) => l.status === statusFilter);
-        }
-        if (search) {
-          const q = search.toLowerCase();
-          filtered = filtered.filter(
-            (l) =>
-              l.fullName.toLowerCase().includes(q) ||
-              l.normalizedPhone?.includes(q) ||
-              l.normalizedEmail?.toLowerCase().includes(q)
-          );
-        }
-        setLeads(filtered);
-        setTotal(filtered.length);
-      }
-    } catch (err) {
-      console.warn("Could not load leads from backend, activating demo pipeline:", err.message);
-      let filtered = getDemoDataset();
-      if (statusFilter) {
-        filtered = filtered.filter((l) => l.status === statusFilter);
-      }
-      if (search) {
-        const q = search.toLowerCase();
-        filtered = filtered.filter(
-          (l) =>
-            l.fullName.toLowerCase().includes(q) ||
-            l.normalizedPhone?.includes(q) ||
-            l.normalizedEmail?.toLowerCase().includes(q)
-        );
-      }
-      setLeads(filtered);
-      setTotal(filtered.length);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Sync status & search filter reactively from URL (handles sidebar query-param links cleanly)
+  const [loadError, setLoadError] = useState(false);
+  const [page, setPage] = useState(1);
+  const [refresh, setRefresh] = useState(0);
+  const fetchLeads = () => setRefresh(n => n + 1);
   useEffect(() => {
-    const s = searchParams.get("status") || "";
-    const q = searchParams.get("search");
-    setStatusFilter((prev) => (prev !== s ? s : prev));
-    if (q !== null) {
-      setSearch((prev) => (prev !== q ? q : prev));
-    }
+    setSearch(searchParams.get("search") || "");
+    setStatusFilter(searchParams.get("status") || "");
+    setPage(1);
   }, [searchParams]);
-
   useEffect(() => {
-    fetchLeads();
-    // Clear selection on filter tab change
+    if (permissions.isManager) crmApi.getStaff().then(setStaffMembers).catch(() => setStaffMembers([]));
+  }, [permissions.isManager]);
+  useEffect(() => {
+    let active = true;
     setSelectedIds([]);
-
-    // Preload available cadences
-    const loadCadences = async () => {
+    setIsBulkStatusModalOpen(false);
+    setIsBulkAssignModalOpen(false);
+    setLeads([]);
+    setTotal(0);
+    setLoading(true);
+    setLoadError(false);
+    const timer = setTimeout(async () => {
       try {
-        const res = await crmApi.getCadences();
-        if (Array.isArray(res) && res.length > 0) {
-          setCadencesList(res);
-        }
-      } catch (_) {}
-    };
-    loadCadences();
-  }, [statusFilter]);
+        const result = await crmApi.getLeads({ search, status: statusFilter, limit: 50, page });
+        if (!active) return;
+        setTotal(result.pagination.total);
+        setLeads(result.items);
+      } catch {
+        if (active) setLoadError(true);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }, 200);
+    return () => { active = false; clearTimeout(timer); };
+  }, [search, statusFilter, page, refresh]);
 
-  const handleSearchSubmit = (e) => {
+  const handleSearchSubmit = e => {
     e.preventDefault();
+    setPage(1);
     fetchLeads();
   };
 
   // Multi-Select helpers
-  const isAllSelected = leads.length > 0 && selectedIds.length === leads.length;
+  const isAllSelected = leads.length > 0 && leads.every(l => selectedIds.includes(l.id));
   const isSomeSelected = selectedIds.length > 0 && selectedIds.length < leads.length;
 
   const toggleSelectAll = () => {
@@ -327,211 +152,72 @@ export default function LeadsDirectoryPage() {
     return leads.filter((l) => selectedIds.includes(l.id));
   }, [leads, selectedIds]);
 
-  // Bulk Status Change
-  const handleApplyBulkStatus = async (e) => {
-    e.preventDefault();
-    if (selectedIds.length === 0) return;
-    setIsUpdatingStatus(true);
+  async function applyBulk(event, action) {
+    event.preventDefault();
+    if (!selectedLeads.length || selectedLeads.length !== selectedIds.length) return;
+    const setBusy = action === "status" ? setIsUpdatingStatus : setIsUpdatingAssign;
+    setBusy(true);
     try {
-      const statusObj = ALL_STATUSES.find((s) => s.value === targetStatus);
-      const statusLabel = statusObj?.label || targetStatus;
-
-      // Send to Backend API
-      try {
-        await crmApi.bulkUpdateLeads({
-          action: "status",
-          leadIds: selectedIds,
-          status: targetStatus,
-          reason: statusNote || "Updated via Leads Pipeline Batch Actions",
-        });
-      } catch (apiErr) {
-        console.warn("Backend bulk API offline, applied locally:", apiErr.message);
-      }
-
-      // Optimistically update local leads state
-      setLeads((prev) =>
-        prev.map((lead) => {
-          if (selectedIds.includes(lead.id)) {
-            return { ...lead, status: targetStatus };
-          }
-          return lead;
-        })
-      );
-
-      // Log status change activity into each lead's timeline
-      const timestamp = new Date().toISOString();
-      selectedIds.forEach((id) => {
-        const leadKey = `skillyards_lead_call_history_${id}`;
-        const newEvent = {
-          id: `tl-bulk-status-${Date.now()}-${id}`,
-          type: "status_change",
-          title: `Status Updated to ${statusLabel} (Batch)`,
-          actorName: user?.name || "You",
-          timestamp,
-          reason: statusNote || "Updated via Leads Pipeline Batch Actions",
-        };
-        try {
-          const existing = JSON.parse(localStorage.getItem(leadKey) || "[]");
-          existing.unshift(newEvent);
-          localStorage.setItem(leadKey, JSON.stringify(existing));
-        } catch (_) {}
+      const result = await crmApi.bulkUpdateLeads({
+        action, leadIds: selectedLeads.map(lead => lead.id),
+        ...(action === "status" ? { status: targetStatus, reason: statusNote }
+          : { assignedToUserId: targetAssigneeId }),
       });
-
-      // Update custom leads in localStorage if present
-      try {
-        const stored = JSON.parse(localStorage.getItem("skillyards_custom_leads") || "[]");
-        if (Array.isArray(stored)) {
-          const updatedStored = stored.map((l) => {
-            if (selectedIds.includes(l.id)) {
-              return { ...l, status: targetStatus };
-            }
-            return l;
-          });
-          localStorage.setItem("skillyards_custom_leads", JSON.stringify(updatedStored));
-        }
-      } catch (_) {}
-
-      showToast(`Updated status of ${selectedIds.length} leads to "${statusLabel}"`);
-      setSelectedIds([]);
-      setIsBulkStatusModalOpen(false);
+      showToast(`Updated ${result.updatedCount} leads`);
       setStatusNote("");
-    } catch (err) {
-      console.error(err);
-      alert("Failed to apply bulk status: " + err.message);
-    } finally {
-      setIsUpdatingStatus(false);
-    }
-  };
-
-  // Bulk Counsellor Reassignment
-  const handleApplyBulkAssign = async (e) => {
-    e.preventDefault();
-    if (selectedIds.length === 0) return;
-    setIsUpdatingAssign(true);
-    try {
-      const isRoundRobin = targetAssigneeId === "round_robin";
-
-      // Send to Backend API
-      try {
-        await crmApi.bulkUpdateLeads({
-          action: "assign",
-          leadIds: selectedIds,
-          assignedToUserId: targetAssigneeId,
-        });
-      } catch (apiErr) {
-        console.warn("Backend bulk assign API offline, applied locally:", apiErr.message);
-      }
-
-      setLeads((prev) =>
-        prev.map((lead, idx) => {
-          if (selectedIds.includes(lead.id)) {
-            let assignedStaff;
-            if (isRoundRobin) {
-              const staffIdx = idx % STAFF_MEMBERS.length;
-              assignedStaff = STAFF_MEMBERS[staffIdx];
-            } else {
-              assignedStaff =
-                STAFF_MEMBERS.find((s) => s.id === targetAssigneeId) || STAFF_MEMBERS[0];
-            }
-            return {
-              ...lead,
-              assignedToUserId: assignedStaff.id,
-              assignedToUserName: assignedStaff.name,
-            };
-          }
-          return lead;
-        })
-      );
-
-      // Log assignment activity into each lead's timeline
-      const timestamp = new Date().toISOString();
-      selectedIds.forEach((id, idx) => {
-        let assignedStaff;
-        if (isRoundRobin) {
-          assignedStaff = STAFF_MEMBERS[idx % STAFF_MEMBERS.length];
-        } else {
-          assignedStaff =
-            STAFF_MEMBERS.find((s) => s.id === targetAssigneeId) || STAFF_MEMBERS[0];
-        }
-
-        const leadKey = `skillyards_lead_call_history_${id}`;
-        const newEvent = {
-          id: `tl-bulk-assign-${Date.now()}-${id}`,
-          type: "status_change",
-          title: `Reassigned to ${assignedStaff.name} (Batch)`,
-          actorName: user?.name || "You",
-          timestamp,
-          reason: isRoundRobin
-            ? "Automated round-robin capacity rebalancing"
-            : "Direct batch staff reassignment",
-        };
-        try {
-          const existing = JSON.parse(localStorage.getItem(leadKey) || "[]");
-          existing.unshift(newEvent);
-          localStorage.setItem(leadKey, JSON.stringify(existing));
-        } catch (_) {}
-      });
-
-      const assigneeLabel = isRoundRobin
-        ? "Round-Robin Balancing"
-        : STAFF_MEMBERS.find((s) => s.id === targetAssigneeId)?.name || "Representative";
-
-      showToast(`Reassigned ${selectedIds.length} leads to ${assigneeLabel}`);
       setSelectedIds([]);
-      setIsBulkAssignModalOpen(false);
+      fetchLeads();
     } catch (err) {
-      console.error(err);
-      alert("Failed to reassign leads: " + err.message);
+      alert(err.message || "Bulk change failed.");
     } finally {
-      setIsUpdatingAssign(false);
+      setBusy(false);
     }
-  };
+  }
 
   // Export CSV (Whole list or Selected)
-  const handleExportCSV = (onlySelected = false) => {
-    const exportData = onlySelected ? selectedLeads : leads;
+  const handleExportCSV = async (onlySelected = false) => {
+    const exportData = onlySelected ? selectedLeads : [];
+    if (!onlySelected) {
+      try {
+        for (let current = 1; ; current++) {
+          const result = await crmApi.getLeads({ search, status: statusFilter, page: current, limit: 100 });
+          if (result.pagination.total !== total) throw new Error("Results changed");
+          exportData.push(...result.items);
+          if (current >= result.pagination.totalPages) break;
+          if (!result.items.length) throw new Error("Missing page");
+        }
+        if (new Set(exportData.map(l => l.id)).size !== total) throw new Error("Incomplete export");
+      } catch {
+        alert("Export interrupted or results changed. Refresh and retry.");
+        return;
+      }
+    }
     if (!exportData.length) {
       alert("No leads to export");
       return;
     }
     const headers = ["ID", "Full Name", "Phone", "Email", "Status", "Assigned Rep", "Course", "Created At"];
-    const rows = exportData.map((l) => [
-      `"${l.id || ""}"`,
-      `"${(l.fullName || l.name || "").replace(/"/g, '""')}"`,
-      `"${l.normalizedPhone || l.phone || ""}"`,
-      `"${l.normalizedEmail || l.email || ""}"`,
-      `"${formatStatusLabel(l.status)}"`,
-      `"${(l.assignedToUserName || "Unassigned").replace(/"/g, '""')}"`,
-      `"${(l.enquiryCourse || "Full Stack AI").replace(/"/g, '""')}"`,
-      `"${new Date(l.createdAt || Date.now()).toLocaleDateString()}"`,
-    ]);
+    const cell = value => {
+      const text = String(value ?? "").replace(/"/g, '""');
+      return `"${/^\s*[=+@-]/.test(text) ? "'" : ""}${text}"`;
+    };
+    const rows = exportData.map(l => [
+      l.id, l.fullName, l.normalizedPhone, l.normalizedEmail, formatStatusLabel(l.status),
+      l.assignedToUserName, l.enquiryCourse, l.createdAt,
+    ].map(cell));
     const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    const filenamePrefix = onlySelected ? `skillyards-selected-${exportData.length}-leads` : "skillyards-all-leads";
+    const filenamePrefix = onlySelected ? `skillyards-selected-${exportData.length}-leads` : "skillyards-filtered-leads";
     link.setAttribute("download", `${filenamePrefix}-${new Date().toISOString().split("T")[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
 
     showToast(`Exported ${exportData.length} prospects to CSV`);
-  };
-
-  const handleBulkOutreachComplete = async ({ count, channel, template }) => {
-    try {
-      await crmApi.bulkUpdateLeads({
-        action: "outreach",
-        leadIds: selectedIds,
-        channel,
-        templateTitle: template,
-      });
-    } catch (apiErr) {
-      console.warn("Backend bulk outreach API offline:", apiErr.message);
-    }
-    showToast(`Logged ${template} to ${count} candidate timelines via ${channel.toUpperCase()}`);
-    setSelectedIds([]);
   };
 
   return (
@@ -570,31 +256,22 @@ export default function LeadsDirectoryPage() {
             </button>
           )}
 
-          <Link
-            href="/campaigns"
-            className="crm-btn-secondary shadow-xs !py-1.5 !px-3 text-xs flex items-center gap-1.5 font-bold !text-[#D97706] border-[#D97706]/30 bg-white hover:bg-[#FAF6EE]"
-            title="Open Marketing Campaigns & Lead Attribution"
-          >
-            <Target className="w-3.5 h-3.5 text-[#D97706]" />
-            <span>Campaigns</span>
-          </Link>
-
-          <button
+          {permissions.isManager && <button
             onClick={() => setIsImportModalOpen(true)}
             className="crm-btn-secondary shadow-xs !py-1.5 !px-3 text-xs flex items-center gap-1.5 font-semibold"
             title="Bulk import leads from a CSV spreadsheet"
           >
             <Upload className="w-3.5 h-3.5 text-[#2E7559]" />
             <span>Import CSV</span>
-          </button>
+          </button>}
 
           <button
-            onClick={() => handleExportCSV(false)}
+            disabled={loading || !total} onClick={() => handleExportCSV(false)}
             className="crm-btn-secondary shadow-xs !py-1.5 !px-3 text-xs flex items-center gap-1.5"
             title="Download CSV of current leads"
           >
             <Download className="w-3.5 h-3.5 text-[#D97706]" />
-            <span>Export All CSV</span>
+            <span>Export Filtered CSV</span>
           </button>
 
           <button
@@ -633,7 +310,7 @@ export default function LeadsDirectoryPage() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setPage(1); setSearch(e.target.value); }}
               placeholder="Search by name, phone or email..."
               className="crm-input pr-9 pl-3.5 bg-white"
             />
@@ -668,7 +345,7 @@ export default function LeadsDirectoryPage() {
             <Loader2 className="w-5 h-5 animate-spin text-[#D97706]" />
             <span className="text-xs">Fetching leads...</span>
           </div>
-        ) : leads.length === 0 ? (
+        ) : loadError ? <p role="alert" className="p-6">Unable to load leads. Refresh to retry.</p> : leads.length === 0 ? (
           <div className="py-20 text-center space-y-3 max-w-sm mx-auto">
             <div className="w-12 h-12 rounded-2xl bg-[#D97706]/12 border border-[#D97706]/25 text-[#D97706] flex items-center justify-center mx-auto shadow-xs">
               <Search className="w-6 h-6" />
@@ -778,19 +455,6 @@ export default function LeadsDirectoryPage() {
                           <span className={`${getStatusBadgeClass(lead.status)} text-xs sm:text-[12.5px] font-semibold py-0.5 px-2.5`}>
                             {formatStatusLabel(lead.status)}
                           </span>
-                          {(() => {
-                            const prop = calculateLeadPropensityScore(lead);
-                            return (
-                              <span
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] sm:text-xs font-bold border shadow-2xs ${prop.color}`}
-                                title={`AI Conversion Propensity: ${prop.score}/100 • ${prop.label}\nRecommended: ${prop.recommendedAction}`}
-                              >
-                                <span>{prop.emoji}</span>
-                                <span>{prop.score}</span>
-                                <span className="font-semibold opacity-75">{prop.category.toUpperCase()}</span>
-                              </span>
-                            );
-                          })()}
                         </div>
                       </td>
 
@@ -815,21 +479,6 @@ export default function LeadsDirectoryPage() {
 
                       <td className="crm-td text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
-                          {(lead.normalizedPhone || lead.phone) && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setOutreachLead(lead);
-                                }}
-                                title={`1-Click WhatsApp & Outreach to ${leadName}`}
-                                className="p-1.5 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366] text-[#128C7E] hover:text-white border border-[#25D366]/30 transition-all active:scale-90 cursor-pointer shadow-xs inline-flex items-center justify-center"
-                              >
-                                <MessageSquare className="w-3.5 h-3.5" />
-                              </button>
-                            </>
-                          )}
                           <Link
                             href={`/leads/${lead.id}`}
                             className="crm-btn-secondary !py-1 !px-2.5 text-[11px]"
@@ -848,6 +497,12 @@ export default function LeadsDirectoryPage() {
         )}
       </div>
 
+      {total > 50 && <div className="flex items-center justify-end gap-4 text-sm">
+        <button className="crm-btn-secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+        Page {page} of {Math.ceil(total / 50)}
+        <button className="crm-btn-secondary" disabled={page * 50 >= total} onClick={() => setPage(page + 1)}>Next</button>
+      </div>}
+
       {/* Floating / Sticky Bottom Bulk Actions Dock */}
       {selectedIds.length > 0 && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-[#0c1316] text-[#FAF6EE] border border-[rgba(98,146,158,0.35)] shadow-2xl rounded-2xl px-4 sm:px-6 py-3 flex items-center gap-3 sm:gap-4 animate-slideUp backdrop-blur-md max-w-[95vw] overflow-x-auto">
@@ -863,7 +518,7 @@ export default function LeadsDirectoryPage() {
 
           {/* Quick Action Buttons */}
           <div className="flex items-center gap-2 shrink-0">
-            {/* Bulk Status Button */}
+            {permissions.isManager && (
             <button
               type="button"
               onClick={() => setIsBulkStatusModalOpen(true)}
@@ -872,7 +527,7 @@ export default function LeadsDirectoryPage() {
             >
               <RefreshCw className="w-3.5 h-3.5 text-cyan-300" />
               <span>Change Status</span>
-            </button>
+            </button>)}
 
             {/* Bulk Assign Button (Manager / Admin Only) */}
             {permissions?.canBulkReassign && (
@@ -886,28 +541,6 @@ export default function LeadsDirectoryPage() {
                 <span>Assign Rep</span>
               </button>
             )}
-
-            {/* Bulk Outreach Button */}
-            <button
-              type="button"
-              onClick={() => setIsBulkOutreachModalOpen(true)}
-              className="px-3.5 py-1.5 rounded-xl bg-[#25D366] hover:bg-[#1eb757] text-xs font-bold text-white flex items-center gap-1.5 shadow-md shadow-[#25D366]/20 transition-all cursor-pointer"
-              title="Broadcast WhatsApp, Email or SMS outreach"
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>Batch Outreach ({selectedIds.length})</span>
-            </button>
-
-            {/* Bulk Cadence Button */}
-            <button
-              type="button"
-              onClick={() => setIsBulkCadenceModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white flex items-center gap-1.5 transition-all cursor-pointer border border-white/10"
-              title="Enroll selected leads into automated drip cadence"
-            >
-              <Workflow className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Drip Cadence</span>
-            </button>
 
             {/* Export Selected Button */}
             <button
@@ -960,7 +593,7 @@ export default function LeadsDirectoryPage() {
             </div>
 
             {/* Body */}
-            <form onSubmit={handleApplyBulkStatus} className="p-5 space-y-4">
+            <form onSubmit={e => applyBulk(e, "status")} className="p-5 space-y-4">
               <div>
                 <label className="crm-label font-bold text-[#1C2527]">Target Status</label>
                 <select
@@ -987,13 +620,6 @@ export default function LeadsDirectoryPage() {
                   onChange={(e) => setStatusNote(e.target.value)}
                   className="crm-input bg-white"
                 />
-              </div>
-
-              <div className="p-3 rounded-xl bg-white border border-[rgba(71,86,87,0.14)] text-xs text-[#5A6E71] space-y-1">
-                <span className="font-bold text-[#1C2527] block">⚡ Audit Timeline Update:</span>
-                <p className="text-[11px]">
-                  Every selected candidate's profile timeline will log this change with your user signature.
-                </p>
               </div>
 
               {/* Actions */}
@@ -1045,17 +671,17 @@ export default function LeadsDirectoryPage() {
             </div>
 
             {/* Body */}
-            <form onSubmit={handleApplyBulkAssign} className="p-5 space-y-4">
+            <form onSubmit={e => applyBulk(e, "assign")} className="p-5 space-y-4">
               <div>
                 <label className="crm-label font-bold text-[#1C2527]">Assign To</label>
                 <select
-                  value={targetAssigneeId}
+                  required value={targetAssigneeId}
                   onChange={(e) => setTargetAssigneeId(e.target.value)}
                   className="crm-select bg-white font-semibold"
                 >
-                  <option value="round_robin">⚡ Auto Round-Robin Balanced Distribution</option>
+                  <option value="">Select a representative</option>
                   <optgroup label="Direct Sales Representatives">
-                    {STAFF_MEMBERS.map((staff) => (
+                    {staffMembers.map((staff) => (
                       <option key={staff.id} value={staff.id}>
                         {staff.name} — {staff.role}
                       </option>
@@ -1065,13 +691,9 @@ export default function LeadsDirectoryPage() {
               </div>
 
               <div className="p-3 rounded-xl bg-white border border-[rgba(71,86,87,0.14)] text-xs text-[#5A6E71] space-y-1">
-                <span className="font-bold text-[#1C2527] block">⚡ Fair Workload Rebalancing:</span>
+                <span className="font-bold text-[#1C2527] block">Reassignment</span>
                 <p className="text-[11px]">
-                  {targetAssigneeId === "round_robin"
-                    ? `Evenly splits all ${selectedIds.length} selected leads across Priya, Vikram, and Amit.`
-                    : `Transfers all ${selectedIds.length} leads directly to ${
-                        STAFF_MEMBERS.find((s) => s.id === targetAssigneeId)?.name || "selected staff"
-                      }.`}
+                  Only eligible team members with remaining capacity can receive leads.
                 </p>
               </div>
 
@@ -1097,38 +719,6 @@ export default function LeadsDirectoryPage() {
         </div>
       )}
 
-      {/* Batch Outreach Broadcast Modal */}
-      <BulkOutreachModal
-        isOpen={isBulkOutreachModalOpen}
-        onClose={() => setIsBulkOutreachModalOpen(false)}
-        selectedLeads={selectedLeads}
-        onBatchComplete={handleBulkOutreachComplete}
-        currentUser={user}
-      />
-
-      {/* Bulk Cadence Enrollment Modal */}
-      <EnrollInCadenceModal
-        isOpen={isBulkCadenceModalOpen}
-        onClose={() => setIsBulkCadenceModalOpen(false)}
-        selectedLeads={selectedLeads}
-        availableCadences={cadencesList}
-        onEnrollComplete={({ count, cadenceName }) => {
-          showToast(`Enrolled ${count} prospects into "${cadenceName}"!`);
-          setSelectedIds([]);
-        }}
-      />
-
-      {/* 1-Click Multi-Channel / WhatsApp Quick Outreach Modal */}
-      <MultiChannelOutreachModal
-        isOpen={!!outreachLead}
-        onClose={() => setOutreachLead(null)}
-        lead={outreachLead}
-        currentUser={user}
-        onOutreachSent={({ channel, templateTitle }) => {
-          showToast(`Dispatched ${channel.toUpperCase()} template "${templateTitle}"!`);
-        }}
-      />
-
       {/* Bulk CSV Lead Import Modal */}
       <CsvImportModal
         isOpen={isImportModalOpen}
@@ -1141,7 +731,7 @@ export default function LeadsDirectoryPage() {
           { key: "fullName", label: "Full Name", required: true, aliases: ["name", "studentname", "leadname"] },
           { key: "phone", label: "Phone", required: true, aliases: ["mobile", "phonenumber", "contact", "normalizedphone", "whatsapp"] },
           { key: "email", label: "Email", required: false, aliases: ["emailid", "normalizedemail", "mail"] },
-          { key: "enquiryCourse", label: "Course", required: false, aliases: ["course", "courseinterest", "program"], defaultValue: "Full Stack Web Development" },
+          { key: "enquiryCourse", label: "Course", required: false, aliases: ["course", "courseinterest", "program"] },
           { key: "status", label: "Status", required: false, aliases: ["stage", "leadstatus"], defaultValue: "new" },
           { key: "assignedToUserName", label: "Assignee", required: false, aliases: ["counselor", "telecaller", "owner"] },
         ]}
@@ -1149,88 +739,11 @@ export default function LeadsDirectoryPage() {
           ["Rohan Verma", "+91 98123 45678", "rohan.v@example.com", "Full Stack Web Development (MERN)", "new", "Priya Patel"],
           ["Meera Krishnan", "+91 98234 56789", "meera.k@example.com", "Data Science & AI", "contacted", "Rahul Sharma"],
         ]}
-        onImport={async ({ rows, skipDuplicates }) => {
-          let activeRoutingConfig = loadRoutingConfig();
-          const routingAuditLogs = [];
-
-          const routedRows = rows.map((row, idx) => {
-            const explicitAssignee = String(row.assignedToUserName || "").trim();
-            if (explicitAssignee) {
-              return { ...row, _assignedUserId: user?.id || "user-1", _assignedUserName: explicitAssignee };
-            }
-            const { assignment, updatedConfig } = assignLeadWithConfig(
-              { fullName: row.fullName, enquiryCourse: row.enquiryCourse },
-              activeRoutingConfig
-            );
-            activeRoutingConfig = updatedConfig;
-            routingAuditLogs.push({
-              id: `log-csv-${Date.now()}-${idx}`,
-              type: "LEAD_AUTO_ROUTED",
-              leadName: row.fullName,
-              course: row.enquiryCourse || "Full Stack Web Development",
-              fromRep: "CSV Bulk Import",
-              toRep: assignment.assignedToUserName,
-              reason: assignment.ruleLabel,
-              timestamp: new Date().toISOString(),
-            });
-            return {
-              ...row,
-              assignedToUserId: assignment.assignedToUserId,
-              _assignedUserId: assignment.assignedToUserId,
-              _assignedUserName: assignment.assignedToUserName,
-            };
-          });
-
-          saveRoutingConfig(activeRoutingConfig);
-          appendRoutingLogs(routingAuditLogs);
-
-          try {
-            const res = await crmApi.importLeads({ leads: routedRows, skipDuplicates });
-            await fetchLeads();
-            showToast(`Imported & auto-routed ${res?.importedCount ?? routedRows.length} leads!`);
-            return {
-              importedCount: res?.importedCount ?? routedRows.length,
-              skippedCount: res?.skippedCount ?? 0,
-              failedCount: res?.failedCount ?? 0,
-              modeLabel: "Auto-Routed & Synced to Live PostgreSQL Database",
-            };
-          } catch (_) {
-            const now = Date.now();
-            const allowedStatuses = new Set(["new", "contacted", "follow_up", "counselling_scheduled", "qualified", "converted", "lost"]);
-            const newCustomLeads = routedRows.map((row, idx) => {
-              const rawStatus = String(row.status || "new").toLowerCase().replace(/\s+/g, "_");
-              return {
-                id: `lead-csv-${now}-${idx}`,
-                fullName: row.fullName,
-                normalizedPhone: row.phone,
-                normalizedEmail: row.email || "",
-                status: allowedStatuses.has(rawStatus) ? rawStatus : "new",
-                assignedToUserName: row._assignedUserName || user?.name || "Unassigned",
-                assignedToUserId: row._assignedUserId || user?.id || "user-1",
-                createdAt: new Date(now - idx * 1000).toISOString(),
-                enquiryCourse: row.enquiryCourse || "Full Stack Web Development",
-              };
-            });
-            try {
-              const existing = JSON.parse(localStorage.getItem("skillyards_custom_leads") || "[]");
-              localStorage.setItem(
-                "skillyards_custom_leads",
-                JSON.stringify([...newCustomLeads, ...(Array.isArray(existing) ? existing : [])])
-              );
-              window.dispatchEvent(new Event("skillyards-crm-alerts-updated"));
-            } catch (e) {
-              console.warn("Failed to persist leads locally:", e);
-            }
-            await fetchLeads();
-            showToast(`Imported & auto-routed ${newCustomLeads.length} leads via Routing Engine!`);
-            return {
-              importedCount: newCustomLeads.length,
-              skippedCount: 0,
-              failedCount: 0,
-              modeLabel: "Auto-Routed & Saved to Local Pipeline (Offline Mode)",
-              note: `Assigned via ${activeRoutingConfig.mode} rules & Round-Robin queue`,
-            };
-          }
+        onImport={async ({ rows, rowNumbers, skipDuplicates }) => {
+          const result = await crmApi.importLeads({ leads: rows, skipDuplicates });
+          fetchLeads();
+          return { ...result, modeLabel: "Database import",
+            note: result.errors.map(e => `Row ${rowNumbers[e.row - 1]} — ${e.reason}`).join(" · ") };
         }}
       />
     </div>

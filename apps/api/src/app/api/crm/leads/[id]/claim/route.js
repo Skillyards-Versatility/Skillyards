@@ -11,7 +11,7 @@ async function claimLeadHandler(req, { ctx, params }) {
   } catch (err) {
     return Response.json(
       error(err.message || "Failed to claim lead"),
-      { status: 400 }
+      { status: 409 }
     );
   }
 }

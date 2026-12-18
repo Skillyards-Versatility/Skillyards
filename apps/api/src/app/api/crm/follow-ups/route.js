@@ -1,5 +1,5 @@
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { canUseCrm } from "@/modules/crm/crm.permissions";
 import { getFollowUpsService } from "@/modules/crm/crm.followup.service";
 import { success, error } from "@/utils/response";
 
@@ -10,7 +10,7 @@ async function getFollowUpsHandler(req, { ctx }) {
     const filter = searchParams.get("filter") || "all";
 
     // If scope is 'all', sales managers can view company-wide tasks
-    const targetUserId = scope === "all" ? null : ctx.session?.userId;
+    const targetUserId = scope === "all" && !ctx.session.scopedToUser ? null : ctx.session?.userId;
 
     const data = await getFollowUpsService({
       userId: targetUserId,
@@ -29,5 +29,5 @@ async function getFollowUpsHandler(req, { ctx }) {
 }
 
 export const GET = createProtectedRoute(getFollowUpsHandler, {
-  policy: canAccessCrm,
+  policy: canUseCrm,
 });

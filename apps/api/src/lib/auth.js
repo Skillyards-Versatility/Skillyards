@@ -1,15 +1,15 @@
 import { jwtVerify } from "jose";
 import { randomUUID } from "node:crypto";
 
-const secretKey =
-  process.env.JWT_SECRET || "skillyards_secret_key_change_me_in_prod";
-const encodedKey = new TextEncoder().encode(secretKey);
+const encodedKey = process.env.JWT_SECRET
+  ? new TextEncoder().encode(process.env.JWT_SECRET)
+  : null;
 
 /**
  * Decrypts and validates a JWT token.
  */
 export async function decrypt(token, requestId = "unknown") {
-  if (!token) return null;
+  if (!token || !encodedKey) return null;
 
   try {
     const { payload } = await jwtVerify(token, encodedKey, {

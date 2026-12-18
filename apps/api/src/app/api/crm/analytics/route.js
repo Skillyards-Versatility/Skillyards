@@ -2,7 +2,7 @@ import { db } from "@repo/db";
 import { leads, students, payments, users, salesTeams } from "@repo/db/schema";
 import { eq, desc, sql, count } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 
 /**
@@ -305,5 +305,5 @@ async function getAnalyticsHandler(req, { ctx }) {
 }
 
 export const GET = createProtectedRoute(getAnalyticsHandler, {
-  policy: canAccessCrm,
+  policy: crmReleaseHold,
 });

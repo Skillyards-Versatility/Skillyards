@@ -48,16 +48,16 @@ export async function auditCall(recordingKey, followUpId) {
 
       fileRef = await ai.files.upload({
         file: tempFilePath,
-        mimeType,
+        config: { mimeType },
       });
 
       console.log(
         `[Call Analyzer] Uploaded to Gemini Files API: ${fileRef.name}`,
       );
+      if (!fileRef.uri) throw new Error("Missing uploaded audio URI");
       contents = [
-        fileRef,
+        { fileData: { fileUri: fileRef.uri, mimeType: fileRef.mimeType || mimeType } },
         {
-          role: "user",
           text: "Perform the auditing process for this call recording.",
         },
       ];
@@ -71,7 +71,6 @@ export async function auditCall(recordingKey, followUpId) {
           },
         },
         {
-          role: "user",
           text: "Perform the auditing process for this call recording.",
         },
       ];
@@ -113,7 +112,6 @@ export async function auditCall(recordingKey, followUpId) {
       .update(followUps)
       .set({
         transcription: auditData.transcription,
-        analysis: auditData,
       })
       .where(eq(followUps.id, followUpId));
 

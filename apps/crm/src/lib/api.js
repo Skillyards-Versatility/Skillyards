@@ -22,6 +22,9 @@ export async function apiRequest(endpoint, { method = "GET", body, headers = {} 
   const data = await res.json().catch(() => null);
 
   if (!res.ok) {
+    if (res.status === 401 && endpoint !== "/api/crm/me" && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("crm-session-expired"));
+    }
     let errorMsg = data?.message || data?.error?.message;
     if (!errorMsg) {
       if (res.status === 500) {
@@ -155,22 +158,6 @@ export const crmApi = {
   // Single Lead Outreach Logging
   logOutreach: (leadId, payload) =>
     apiRequest(`/api/crm/leads/${leadId}/outreach`, { method: "POST", body: payload }),
-  // Course Cohorts & Batch Seat Allocation
-  getCohorts: (params = {}) => {
-    const searchParams = new URLSearchParams();
-    Object.entries(params).forEach(([key, val]) => {
-      if (val !== undefined && val !== null && val !== "") {
-        searchParams.set(key, val);
-      }
-    });
-    const query = searchParams.toString();
-    return apiRequest(`/api/crm/cohorts${query ? `?${query}` : ""}`);
-  },
-  getCohort: (id) => apiRequest(`/api/crm/cohorts/${id}`),
-  createCohort: (payload) =>
-    apiRequest("/api/crm/cohorts", { method: "POST", body: payload }),
-  assignStudentToCohort: (cohortId, payload) =>
-    apiRequest(`/api/crm/cohorts/${cohortId}`, { method: "POST", body: payload }),
   // Lead Nurturing & Drip Cadences
   getCadences: (params = {}) => {
     const searchParams = new URLSearchParams();

@@ -1,5 +1,5 @@
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { canAccessCrm, canUseCrm } from "@/modules/crm/crm.permissions";
 import {
   getLeadByIdService,
   updateLeadService,
@@ -9,7 +9,7 @@ import { success, error } from "@/utils/response";
 async function getLeadHandler(req, { ctx, params }) {
   const { id } = await params;
   try {
-    const lead = await getLeadByIdService(id);
+    const lead = await getLeadByIdService(id, ctx.session);
     return Response.json(success(lead, "Lead retrieved successfully"));
   } catch (err) {
     return Response.json(error(err.message || "Lead not found"), {
@@ -37,7 +37,7 @@ async function patchLeadHandler(req, { ctx, params }) {
 }
 
 export const GET = createProtectedRoute(getLeadHandler, {
-  policy: canAccessCrm,
+  policy: canUseCrm,
 });
 
 export const PATCH = createProtectedRoute(patchLeadHandler, {

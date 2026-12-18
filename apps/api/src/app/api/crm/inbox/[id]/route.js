@@ -1,7 +1,7 @@
 import { db } from "@repo/db";
 import { crmAuditEvents } from "@repo/db/schema";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 import { runtimeThreads } from "../route";
 
@@ -213,6 +213,6 @@ async function sendThreadMessageHandler(req, { ctx, params }) {
   }
 }
 
-export const GET = createProtectedRoute(getThreadMessagesHandler, { policy: canAccessCrm });
-export const POST = createProtectedRoute(sendThreadMessageHandler, { policy: canAccessCrm });
+export const GET = createProtectedRoute(getThreadMessagesHandler, { policy: crmReleaseHold });
+export const POST = createProtectedRoute(sendThreadMessageHandler, { policy: crmReleaseHold });
 export { THREAD_MESSAGES };

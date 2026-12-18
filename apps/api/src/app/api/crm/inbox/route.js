@@ -2,7 +2,7 @@ import { db } from "@repo/db";
 import { leads, crmAuditEvents, users } from "@repo/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 
 /**
@@ -114,9 +114,9 @@ async function getInboxThreadsHandler(req, { ctx }) {
           id: leads.id,
           fullName: leads.fullName,
           phone: leads.normalizedPhone,
-          email: leads.email,
+          email: leads.normalizedEmail,
           status: leads.status,
-          course: leads.courseInterest,
+          course: leads.enquiryCourse,
           counselorName: users.name,
         })
         .from(leads)
@@ -180,5 +180,5 @@ async function getInboxThreadsHandler(req, { ctx }) {
   }
 }
 
-export const GET = createProtectedRoute(getInboxThreadsHandler, { policy: canAccessCrm });
+export const GET = createProtectedRoute(getInboxThreadsHandler, { policy: crmReleaseHold });
 export { runtimeThreads };

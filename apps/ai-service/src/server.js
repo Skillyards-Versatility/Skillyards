@@ -1,3 +1,4 @@
+import { recordingForCall } from "@repo/db/call-recordings";
 import "dotenv/config";
 
 import express from "express";
@@ -21,7 +22,7 @@ async function processQueue() {
 
   try {
     console.log(
-      `[Queue] Processing audit for followUpId: ${followUpId}, recordingUrl: ${recordingUrl}`,
+      `[Queue] Processing audit for followUpId: ${followUpId}`,
     );
 
     // Update db status to processing
@@ -70,10 +71,18 @@ async function processQueue() {
 }
 
 app.post("/api/audit", async (req, res) => {
-  const { followUpId, recordingUrl } = req.body;
-
-  if (!followUpId || !recordingUrl) {
-    return res.status(400).json({ error: "Missing required fields" });
+  const token = process.env.AI_SERVICE_API_KEY;
+  if (!token || req.get("x-internal-key") !== token) {
+    return res.status(403).json({ error: "Forbidden" });
+  }
+  const { followUpId } = req.body || {};
+  let recordingUrl;
+  try {
+    recordingUrl = await recordingForCall(followUpId);
+    if (!recordingUrl) return res.status(404).json({ error: "Recording not found" });
+    await db.update(followUps).set({ aiStatus: "pending" }).where(eq(followUps.id, followUpId));
+  } catch {
+    return res.status(503).json({ error: "Audit unavailable" });
   }
 
   // Push task to queue

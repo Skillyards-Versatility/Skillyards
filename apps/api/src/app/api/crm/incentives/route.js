@@ -2,7 +2,7 @@ import { db } from "@repo/db";
 import { crmAuditEvents, users, students } from "@repo/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 
 export const COMMISSION_SLABS = [
@@ -232,6 +232,6 @@ async function approveIncentiveHandler(req, { ctx }) {
   }
 }
 
-export const GET = createProtectedRoute(canAccessCrm, getIncentivesHandler);
-export const POST = createProtectedRoute(canAccessCrm, approveIncentiveHandler);
+export const GET = createProtectedRoute(crmReleaseHold, getIncentivesHandler);
+export const POST = createProtectedRoute(crmReleaseHold, approveIncentiveHandler);
 export { runtimeRepsIncentives };

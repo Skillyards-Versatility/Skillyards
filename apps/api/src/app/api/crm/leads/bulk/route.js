@@ -1,139 +1,50 @@
-import { db } from "@repo/db";
-import { leads, crmAuditEvents, users } from "@repo/db/schema";
-import { inArray, eq, sql } from "drizzle-orm";
+import { db, leads, crmAuditEvents } from "@repo/db";
+import { and, inArray, isNull, sql } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
 import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { VALID_STATUSES } from "@/modules/crm/crm.lead.service";
+import { reserveOwner } from "@/modules/crm/crm.ownership";
 import { success, error } from "@/utils/response";
 
-/**
- * POST /api/crm/leads/bulk
- * Executes bulk operations on multiple leads in a single audited batch:
- * - action: 'status' (Bulk lifecycle stage update)
- * - action: 'assign' (Bulk staff reassignment or round-robin balancing)
- * - action: 'outreach' (Bulk WhatsApp/Email/SMS dispatch logging)
- */
 async function postBulkLeadsHandler(req, { ctx }) {
+  const body = await req.json().catch(() => null);
+  const { action, leadIds, status, assignedToUserId, reason } = body || {};
+  const uuid = value => typeof value === "string" &&
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+  if (!Array.isArray(leadIds) || !leadIds.length || leadIds.length > 100 ||
+      !leadIds.every(uuid) || new Set(leadIds).size !== leadIds.length ||
+      !(action === "status" ? VALID_STATUSES.includes(status) :
+        action === "assign" && uuid(assignedToUserId))) {
+    return Response.json(error("Invalid selection or change"), { status: 400 });
+  }
+
   try {
-    const body = await req.json();
-    const { action, leadIds = [], status, assignedToUserId, reason, channel, templateTitle, messageSnippet } = body;
-
-    if (!Array.isArray(leadIds) || leadIds.length === 0) {
-      return Response.json(error("leadIds array is required and must not be empty"), { status: 400 });
-    }
-
-    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    const toValidUuid = (id) => (typeof id === "string" && UUID_REGEX.test(id) ? id : null);
-
-    const currentUserId = toValidUuid(ctx.session?.userId);
-    const validLeadIds = leadIds.map(toValidUuid).filter(Boolean);
-    const timestamp = new Date();
-
-    if (action === "status") {
-      if (!status) {
-        return Response.json(error("Target status is required for bulk status update"), { status: 400 });
+    const count = await db.transaction(async tx => {
+      const selected = and(inArray(leads.id, leadIds), isNull(leads.mergedIntoLeadId));
+      const rows = await tx.select().from(leads).where(selected).orderBy(leads.id).for("update");
+      if (rows.length !== leadIds.length || rows.some(row => row.status === "converted")) {
+        throw new Error("Selection contains a missing or converted lead");
       }
-
-      // Update leads in db if any valid DB UUIDs
-      if (validLeadIds.length > 0) {
-        await db
-          .update(leads)
-          .set({
-            status,
-            updatedAt: timestamp,
-          })
-          .where(inArray(leads.id, validLeadIds))
-          .catch((e) => console.warn("Failed to update leads in db:", e));
-
-        // Insert audit events for each lead with valid UUID
-        const auditRows = validLeadIds.map((id) => ({
-          actorUserId: currentUserId,
-          action: "LEAD_STATUS_CHANGED",
-          entityType: "lead",
-          entityId: id,
-          reason: reason || `Batch status updated to ${status}`,
-          afterSnapshot: { status },
-        }));
-
-        await db.insert(crmAuditEvents).values(auditRows).catch((e) => console.warn("Audit batch insert error:", e));
-      }
-
-      return Response.json(
-        success({ updatedCount: leadIds.length, status }, `Successfully updated status of ${leadIds.length} leads`)
-      );
-    }
-
-    if (action === "assign") {
-      let targetUserId = toValidUuid(assignedToUserId);
-
-      if (validLeadIds.length > 0) {
-        // Handle round-robin if requested
-        if (assignedToUserId === "round_robin" || !targetUserId) {
-          const staffList = await db.select({ id: users.id }).from(users).limit(10).catch(() => []);
-          if (staffList.length > 0) {
-            // Loop over leads and alternate
-            for (let i = 0; i < validLeadIds.length; i++) {
-              const assignedStaffId = staffList[i % staffList.length].id;
-              await db
-                .update(leads)
-                .set({ assignedToUserId: assignedStaffId, updatedAt: timestamp })
-                .where(eq(leads.id, validLeadIds[i]))
-                .catch(() => {});
-            }
-          }
-        } else {
-          await db
-            .update(leads)
-            .set({ assignedToUserId: targetUserId, updatedAt: timestamp })
-            .where(inArray(leads.id, validLeadIds))
-            .catch((e) => console.warn("Failed to bulk assign leads:", e));
-        }
-
-        // Record audit events
-        const auditRows = validLeadIds.map((id) => ({
-          actorUserId: currentUserId,
-          action: "LEAD_REASSIGNED",
-          entityType: "lead",
-          entityId: id,
-          reason: reason || "Batch staff reassignment via Leads Pipeline",
-          afterSnapshot: { assignedToUserId: targetUserId },
-        }));
-
-        await db.insert(crmAuditEvents).values(auditRows).catch((e) => console.warn("Audit batch insert error:", e));
-      }
-
-      return Response.json(
-        success({ updatedCount: leadIds.length, assignedToUserId }, `Successfully reassigned ${leadIds.length} leads`)
-      );
-    }
-
-    if (action === "outreach") {
-      const channelLabel = channel || "whatsapp";
-      if (validLeadIds.length > 0) {
-        const auditRows = validLeadIds.map((id) => ({
-          actorUserId: currentUserId,
-          action: "OUTREACH_SENT",
-          entityType: "lead",
-          entityId: id,
-          reason: `Dispatched ${channelLabel.toUpperCase()} outreach: ${templateTitle || "Direct Message"}`,
-          afterSnapshot: {
-            channel: channelLabel,
-            templateTitle,
-            messageSnippet,
-          },
-        }));
-
-        await db.insert(crmAuditEvents).values(auditRows).catch((e) => console.warn("Audit batch outreach error:", e));
-      }
-
-      return Response.json(
-        success({ dispatchedCount: leadIds.length, channel: channelLabel }, `Successfully logged outreach for ${leadIds.length} leads`)
-      );
-    }
-
-    return Response.json(error(`Unsupported action: ${action}. Use 'status', 'assign', or 'outreach'`), { status: 400 });
+      if (action === "assign") await reserveOwner(tx, assignedToUserId, rows);
+      const change = action === "status" ? { status } : { assignedToUserId };
+      const updated = await tx.update(leads)
+        .set({ ...change, updatedAt: new Date(), version: sql`${leads.version} + 1` })
+        .where(selected).returning({ id: leads.id });
+      if (updated.length !== rows.length) throw new Error("Selection changed");
+      await tx.insert(crmAuditEvents).values(rows.map(row => ({
+        actorUserId: ctx.session.userId,
+        requestId: ctx.requestId,
+        action: action === "status" ? "LEAD_STATUS_CHANGED" : "LEAD_REASSIGNED",
+        entityType: "lead", entityId: row.id, reason: reason || "Bulk update",
+        beforeSnapshot: { status: row.status, assignedToUserId: row.assignedToUserId },
+        afterSnapshot: change,
+      })));
+      return updated.length;
+    });
+    return Response.json(success({ updatedCount: count }));
   } catch (err) {
-    ctx.error?.("CRM_BULK_LEADS_FAILED", { error: err.message });
-    return Response.json(error(err.message || "Failed to process bulk operation"), { status: 500 });
+    ctx.warn("CRM_BULK_CHANGE_REJECTED", { action });
+    return Response.json(error("No leads changed. Check selection, membership and capacity."), { status: 409 });
   }
 }
 

@@ -6,12 +6,14 @@ import {
   date,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { leads } from "./leads.js";
 import { users } from "./users.js";
 
 export const counsellingSessions = pgTable(
   "counselling_sessions",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    leadId: uuid("lead_id").references(() => leads.id),
 
     counselorId: uuid("counselor_id")
       .notNull()

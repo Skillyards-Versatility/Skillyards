@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 function ContactFormContent() {
+  const attempt = useRef(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
@@ -47,18 +48,24 @@ function ContactFormContent() {
       return;
     }
 
-    const token = await executeRecaptcha("contact_form");
-
-    const payload = {
-      firstName,
-      lastName,
-      email,
-      phone,
-      message,
-      captchaToken: token,
-    };
-
     try {
+      const fingerprint = JSON.stringify([firstName, lastName, email, phone, message]);
+      if (attempt.current?.fingerprint !== fingerprint) {
+        attempt.current = { fingerprint, id: crypto.randomUUID() };
+      }
+      const submissionId = attempt.current.id;
+      const token = await executeRecaptcha("contact_form");
+
+      const payload = {
+        firstName,
+        lastName,
+        email,
+        phone,
+        message,
+        captchaToken: token,
+        submissionId,
+      };
+
       const res = await fetch("/api/contact-submit", {
         method: "POST",
         headers: {
@@ -75,6 +82,7 @@ function ContactFormContent() {
       }
 
       setSuccess(data.message);
+      attempt.current = null;
       form.reset();
 
       if (data.redirectUrl) {

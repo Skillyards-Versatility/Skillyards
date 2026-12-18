@@ -7,7 +7,20 @@ import {
   enquiries,
   followUps,
 } from "@repo/db/schema";
-import { eq, desc, and, or, ilike, sql } from "drizzle-orm";
+import { eq, desc, and, or, ilike, sql, isNull } from "drizzle-orm";
+
+// During the 0028 rollout either course column may be absent. PostgreSQL
+// resolves missing JSON keys to null without referencing a missing column.
+const course = sql`coalesce(
+  to_jsonb(${leads})->>'enquiry_course',
+  nullif(to_jsonb(${leads})->>'program_interest', 'not_specified')
+)`;
+
+// Check each link independently. Never infer ownership from a phone number.
+const hasLeadLink = (table) => sql`exists (
+  select 1 from pg_catalog.pg_attribute
+  where attrelid = to_regclass(${table}) and attname = 'lead_id' and not attisdropped
+)`;
 
 export async function findLeads({
   status,
@@ -16,10 +29,11 @@ export async function findLeads({
   limit = 20,
   offset = 0,
 } = {}) {
-  const conditions = [];
+  const conditions = [isNull(leads.mergedIntoLeadId)];
 
   if (status) {
-    conditions.push(eq(leads.status, status));
+    // Older lead_status enums reject newer stage labels before filtering.
+    conditions.push(eq(sql`${leads.status}::text`, status));
   }
 
   if (assignedToUserId) {
@@ -43,6 +57,7 @@ export async function findLeads({
     .select({
       id: leads.id,
       fullName: leads.fullName,
+      enquiryCourse: course,
       normalizedPhone: leads.normalizedPhone,
       normalizedEmail: leads.normalizedEmail,
       status: leads.status,
@@ -58,7 +73,7 @@ export async function findLeads({
     .leftJoin(users, eq(leads.assignedToUserId, users.id))
     .leftJoin(salesTeams, eq(leads.assignedTeamId, salesTeams.id))
     .where(whereClause)
-    .orderBy(desc(leads.createdAt))
+    .orderBy(desc(leads.createdAt), desc(leads.id))
     .limit(limit)
     .offset(offset);
 
@@ -75,11 +90,14 @@ export async function findLeads({
   };
 }
 
-export async function findLeadById(id) {
-  const [lead] = await db
+export async function findLeadById(id, connection = db, ownerId) {
+  const [lead] = await connection
     .select({
       id: leads.id,
       fullName: leads.fullName,
+      enquiryCourse: course,
+      callsLinked: hasLeadLink("follow_ups"),
+      counsellingLinked: hasLeadLink("counselling_sessions"),
       normalizedPhone: leads.normalizedPhone,
       normalizedEmail: leads.normalizedEmail,
       status: leads.status,
@@ -96,16 +114,18 @@ export async function findLeadById(id) {
     .from(leads)
     .leftJoin(users, eq(leads.assignedToUserId, users.id))
     .leftJoin(salesTeams, eq(leads.assignedTeamId, salesTeams.id))
-    .where(eq(leads.id, id));
+    .where(and(eq(leads.id, id), isNull(leads.mergedIntoLeadId),
+      ownerId ? eq(leads.assignedToUserId, ownerId) : undefined));
 
   return lead || null;
 }
 
-export async function insertLead(leadData) {
-  const [created] = await db
+export async function insertLead(leadData, connection = db) {
+  const [created] = await connection
     .insert(leads)
     .values({
       fullName: leadData.fullName,
+      enquiryCourse: leadData.enquiryCourse,
       normalizedPhone: leadData.normalizedPhone,
       normalizedEmail: leadData.normalizedEmail,
       status: leadData.status || "new",
@@ -117,8 +137,8 @@ export async function insertLead(leadData) {
   return created;
 }
 
-export async function updateLead(id, updateData) {
-  const [updated] = await db
+export async function updateLead(id, updateData, connection = db) {
+  const [updated] = await connection
     .update(leads)
     .set({
       ...updateData,
@@ -140,36 +160,25 @@ export async function recordAuditEvent({
   beforeSnapshot,
   afterSnapshot,
   requestId,
-}) {
+}, connection = db) {
   try {
-    await db.insert(crmAuditEvents).values({
+    await connection.insert(crmAuditEvents).values({
       actorUserId: actorUserId || null,
       action,
       entityType,
       entityId,
       reason: reason || null,
-      beforeSnapshot: beforeSnapshot ? JSON.stringify(beforeSnapshot) : null,
-      afterSnapshot: afterSnapshot ? JSON.stringify(afterSnapshot) : null,
+      beforeSnapshot: beforeSnapshot ?? null,
+      afterSnapshot: afterSnapshot ?? null,
       requestId: requestId || null,
     });
   } catch (err) {
+    if (connection !== db) throw err;
     console.error("Failed to insert CRM audit event:", err);
   }
 }
 
-export async function findEnquiriesForLead({ leadId, normalizedPhone, normalizedEmail }) {
-  const conditions = [];
-  if (leadId) {
-    conditions.push(eq(enquiries.leadId, leadId));
-  }
-  if (normalizedPhone) {
-    conditions.push(eq(enquiries.normalizedPhone, normalizedPhone));
-  }
-  if (normalizedEmail) {
-    conditions.push(eq(enquiries.normalizedEmail, normalizedEmail));
-  }
-  if (conditions.length === 0) return [];
-
+export async function findEnquiriesForLead(leadId) {
   return await db
     .select({
       id: enquiries.id,
@@ -183,7 +192,7 @@ export async function findEnquiriesForLead({ leadId, normalizedPhone, normalized
       createdAt: enquiries.createdAt,
     })
     .from(enquiries)
-    .where(or(...conditions))
+    .where(and(eq(enquiries.leadId, leadId), eq(enquiries.processingStatus, "associated")))
     .orderBy(desc(enquiries.createdAt));
 }
 
@@ -212,8 +221,7 @@ export async function findAuditEventsForLead(leadId) {
     .orderBy(desc(crmAuditEvents.createdAt));
 }
 
-export async function findCallLogsForPhone(phone) {
-  if (!phone) return [];
+export async function findCallLogsForLead(leadId) {
   return await db
     .select({
       id: followUps.id,
@@ -229,24 +237,26 @@ export async function findCallLogsForPhone(phone) {
     })
     .from(followUps)
     .leftJoin(users, eq(followUps.telecallerId, users.id))
-    .where(eq(followUps.leadPhone, phone))
+    .where(eq(followUps.leadId, leadId))
     .orderBy(desc(followUps.contactedAt));
 }
 
 export async function insertCallLogRecord({
+  leadId,
   leadPhone,
   telecallerId,
   duration = 60,
   outcome = "reached",
   notes = "",
   callbackAt = null,
-}) {
-  const [created] = await db
+}, connection = db) {
+  const [created] = await connection
     .insert(followUps)
     .values({
+      leadId,
       leadPhone,
       telecallerId,
-      duration: parseInt(duration, 10) || 60,
+      duration,
       outcome,
       type: "call",
       contactedAt: new Date(),

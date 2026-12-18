@@ -16,6 +16,7 @@ export const leads = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     name: text("name"),
     fullName: text("full_name"),
+    enquiryCourse: text("enquiry_course"),
     phone: text("phone"),
     normalizedPhone: text("normalized_phone"),
     email: text("email"),

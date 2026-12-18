@@ -1,6 +1,7 @@
+import { getIstDate } from "@/lib/ist";
 import { db } from "@repo/db";
 import { counsellingSessions, users, leads, crmAuditEvents } from "@repo/db/schema";
-import { eq, desc, and, or, ilike, gte, lte, sql } from "drizzle-orm";
+import { eq, inArray, desc, and, or, ilike, gte, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 const bookedByUser = alias(users, "booked_by_user");
@@ -38,7 +39,9 @@ export async function findCounsellingSessions({
     conditions.push(eq(counsellingSessions.source, source));
   }
   if (outcome) {
-    conditions.push(eq(counsellingSessions.outcome, outcome));
+    conditions.push(outcome === "cancelled_noshow"
+      ? inArray(counsellingSessions.outcome, ["cancelled", "no_show", "not_interested"])
+      : eq(counsellingSessions.outcome, outcome));
   }
   if (phone) {
     conditions.push(eq(counsellingSessions.phone, phone));
@@ -76,7 +79,7 @@ export async function findCounsellingSessions({
       nextFollowUpDate: counsellingSessions.nextFollowUpDate,
       imageKey: counsellingSessions.imageKey,
       createdAt: counsellingSessions.createdAt,
-      // Canonical Lead Linkage (matching on phone)
+      // Canonical Lead Linkage
       leadId: leads.id,
       leadFullName: leads.fullName,
       leadStatus: leads.status,
@@ -85,7 +88,7 @@ export async function findCounsellingSessions({
     .from(counsellingSessions)
     .leftJoin(users, eq(counsellingSessions.counselorId, users.id))
     .leftJoin(bookedByUser, eq(counsellingSessions.bookedById, bookedByUser.id))
-    .leftJoin(leads, eq(counsellingSessions.phone, leads.normalizedPhone))
+    .leftJoin(leads, eq(counsellingSessions.leadId, leads.id))
     .where(whereClause)
     .orderBy(
       desc(counsellingSessions.sessionDate),
@@ -107,6 +110,7 @@ export async function findCounsellingSessions({
       count: sql`count(*)::int`,
     })
     .from(counsellingSessions)
+    .where(whereClause)
     .groupBy(counsellingSessions.source);
 
   const outcomeStats = await db
@@ -115,6 +119,7 @@ export async function findCounsellingSessions({
       count: sql`count(*)::int`,
     })
     .from(counsellingSessions)
+    .where(whereClause)
     .groupBy(counsellingSessions.outcome);
 
   const bySource = {};
@@ -127,18 +132,19 @@ export async function findCounsellingSessions({
     if (o.outcome) byOutcome[o.outcome] = o.count;
   });
 
-  const todayStr = new Date().toISOString().split("T")[0];
+  const todayStr = getIstDate();
 
   const [todayRes] = await db
     .select({ count: sql`count(*)::int` })
     .from(counsellingSessions)
-    .where(eq(counsellingSessions.sessionDate, todayStr));
+    .where(and(whereClause, eq(counsellingSessions.sessionDate, todayStr)));
 
   const [upcomingRes] = await db
     .select({ count: sql`count(*)::int` })
     .from(counsellingSessions)
     .where(
       and(
+        whereClause,
         gte(counsellingSessions.sessionDate, todayStr),
         or(
           eq(counsellingSessions.outcome, "session_booked"),
@@ -147,21 +153,6 @@ export async function findCounsellingSessions({
       )
     );
 
-  const [completedRes] = await db
-    .select({ count: sql`count(*)::int` })
-    .from(counsellingSessions)
-    .where(
-      or(
-        eq(counsellingSessions.outcome, "completed"),
-        eq(counsellingSessions.outcome, "enrolled")
-      )
-    );
-
-  const [enrolledRes] = await db
-    .select({ count: sql`count(*)::int` })
-    .from(counsellingSessions)
-    .where(eq(counsellingSessions.outcome, "enrolled"));
-
   return {
     sessions: rows,
     total: totalRes?.count || 0,
@@ -169,8 +160,8 @@ export async function findCounsellingSessions({
       total: totalRes?.count || 0,
       today: todayRes?.count || 0,
       upcoming: upcomingRes?.count || 0,
-      completed: completedRes?.count || 0,
-      enrolled: enrolledRes?.count || 0,
+      completed: byOutcome.completed || 0,
+      enrolled: byOutcome.enrolled || 0,
       bySource,
       byOutcome,
     },
@@ -180,8 +171,8 @@ export async function findCounsellingSessions({
 /**
  * Retrieve a single counselling session by ID with counselor and lead context.
  */
-export async function findCounsellingSessionById(id) {
-  const [row] = await db
+export async function findCounsellingSessionById(id, connection = db) {
+  const [row] = await connection
     .select({
       id: counsellingSessions.id,
       counselorId: counsellingSessions.counselorId,
@@ -210,7 +201,7 @@ export async function findCounsellingSessionById(id) {
     .from(counsellingSessions)
     .leftJoin(users, eq(counsellingSessions.counselorId, users.id))
     .leftJoin(bookedByUser, eq(counsellingSessions.bookedById, bookedByUser.id))
-    .leftJoin(leads, eq(counsellingSessions.phone, leads.normalizedPhone))
+    .leftJoin(leads, eq(counsellingSessions.leadId, leads.id))
     .where(eq(counsellingSessions.id, id));
 
   return row || null;
@@ -248,6 +239,7 @@ export async function findAuditEventsForSession(sessionId) {
  * Insert a new counselling session record.
  */
 export async function insertCounsellingSessionRecord({
+  leadId,
   counselorId,
   bookedById,
   studentName,
@@ -260,10 +252,11 @@ export async function insertCounsellingSessionRecord({
   sessionDate,
   nextFollowUpDate,
   imageKey,
-}) {
-  const [created] = await db
+}, connection = db) {
+  const [created] = await connection
     .insert(counsellingSessions)
     .values({
+      leadId,
       counselorId,
       bookedById: bookedById || null,
       studentName,
@@ -285,8 +278,8 @@ export async function insertCounsellingSessionRecord({
 /**
  * Update a counselling session record.
  */
-export async function updateCounsellingSessionRecord(id, updates) {
-  const [updated] = await db
+export async function updateCounsellingSessionRecord(id, updates, connection = db) {
+  const [updated] = await connection
     .update(counsellingSessions)
     .set(updates)
     .where(eq(counsellingSessions.id, id))
@@ -298,8 +291,8 @@ export async function updateCounsellingSessionRecord(id, updates) {
 /**
  * Delete a counselling session record.
  */
-export async function deleteCounsellingSessionRecord(id) {
-  const [deleted] = await db
+export async function deleteCounsellingSessionRecord(id, connection = db) {
+  const [deleted] = await connection
     .delete(counsellingSessions)
     .where(eq(counsellingSessions.id, id))
     .returning();
@@ -310,8 +303,7 @@ export async function deleteCounsellingSessionRecord(id) {
 /**
  * Find counselling sessions for a given phone number (used in lead timeline).
  */
-export async function findCounsellingSessionsForPhone(phone) {
-  if (!phone) return [];
+export async function findCounsellingSessionsForLead(leadId) {
 
   return await db
     .select({
@@ -330,6 +322,6 @@ export async function findCounsellingSessionsForPhone(phone) {
     })
     .from(counsellingSessions)
     .leftJoin(users, eq(counsellingSessions.counselorId, users.id))
-    .where(eq(counsellingSessions.phone, phone))
+    .where(eq(counsellingSessions.leadId, leadId))
     .orderBy(desc(counsellingSessions.sessionDate), desc(counsellingSessions.createdAt));
 }

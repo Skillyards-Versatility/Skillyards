@@ -2,7 +2,7 @@ import { db } from "@repo/db";
 import { batches, students, crmAuditEvents, payments } from "@repo/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 import { DEMO_COHORTS } from "../route.js";
 
@@ -202,5 +202,5 @@ async function postAssignStudentHandler(req, { ctx, params }) {
   }
 }
 
-export const GET = createProtectedRoute(getCohortDetailHandler, { policy: canAccessCrm });
-export const POST = createProtectedRoute(postAssignStudentHandler, { policy: canAccessCrm });
+export const GET = createProtectedRoute(getCohortDetailHandler, { policy: crmReleaseHold });
+export const POST = createProtectedRoute(postAssignStudentHandler, { policy: crmReleaseHold });

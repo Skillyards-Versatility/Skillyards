@@ -10,7 +10,7 @@ import { ingestEnquiryService } from "@/modules/crm/crm.intake.service";
 
 export async function createEnquiryService(enquiryData) {
   try {
-    const { captchaToken, ...dbData } = enquiryData;
+    const { captchaToken, submissionId, ...dbData } = enquiryData;
 
     const isValidCaptcha = await verifyCaptcha(captchaToken, {
       action: "contact_form",
@@ -21,8 +21,10 @@ export async function createEnquiryService(enquiryData) {
     }
 
     // Ingest through CRM engine (normalizes phone/email, deduplicates, associates or creates canonical lead)
-    const intakeResult = await ingestEnquiryService(dbData, { channel: "website" });
+    const intakeResult = await ingestEnquiryService(dbData, { channel: "website", idempotencyKey: submissionId });
     const newEnquiry = intakeResult.enquiry;
+
+    if (intakeResult.replayed) return newEnquiry;
 
     // Send emails (non-blocking failure)
     try {

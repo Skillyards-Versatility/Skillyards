@@ -30,14 +30,14 @@ import { useAuth } from "@/context/AuthContext";
 // Primary Navigation Activity Items
 const NAV_ITEMS = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
-  { label: "Executive Analytics", href: "/analytics", icon: BarChart3, badge: "MIS", hasSubmenu: true },
-  { label: "Leads", href: "/leads", icon: Users, badge: "9", hasSubmenu: true },
-  { label: "Lead Routing & SLA", href: "/routing", icon: GitBranch, badge: "Auto", hasSubmenu: true },
+  { label: "Executive Analytics", href: "/analytics", icon: BarChart3, hasSubmenu: true },
+  { label: "Leads", href: "/leads", icon: Users, hasSubmenu: true },
+  { label: "Lead Routing & SLA", href: "/routing", icon: GitBranch, hasSubmenu: true },
   { label: "Marketing Campaigns", href: "/campaigns", icon: Target, hasSubmenu: true },
-  { label: "Duplicate Reviews", href: "/duplicates", icon: CopyCheck, badge: "1" },
+  { label: "Duplicate Reviews", href: "/duplicates", icon: CopyCheck },
   { label: "Call Queue", href: "/queue", icon: Users },
   { label: "Follow-ups", href: "/follow-ups", icon: CalendarClock },
-  { label: "Omnichannel Inbox", href: "/inbox", icon: MessageSquare, badge: "3", hasSubmenu: true },
+  { label: "Omnichannel Inbox", href: "/inbox", icon: MessageSquare, hasSubmenu: true },
   { label: "Counselling", href: "/counselling", icon: GraduationCap, hasSubmenu: true },
   { label: "Admissions & Fees", href: "/admissions", icon: Award, hasSubmenu: true },
   { label: "Sales Incentives", href: "/incentives", icon: Trophy },
@@ -52,7 +52,7 @@ const SECTION_DETAILS = {
     title: "Command Center",
     category: "Workspace Overview",
     items: [
-      { label: "Sales KPI Summary", href: "/" },
+      { label: "Lead overview", href: "/" },
       { label: "Recent Prospects", href: "/#recent-prospects" },
     ],
   },
@@ -69,11 +69,11 @@ const SECTION_DETAILS = {
     category: "Lead Operations",
     items: [
       { label: "All Registered Leads", href: "/leads" },
-      { label: "New Prospects", href: "/leads?status=new", count: 9 },
+      { label: "New Prospects", href: "/leads?status=new" },
       { label: "Contacted Leads", href: "/leads?status=contacted" },
       { label: "In Follow-up", href: "/leads?status=follow_up" },
       { label: "Counselling Scheduled", href: "/leads?status=counselling_scheduled" },
-      { label: "Qualified Prospects", href: "/leads?status=qualified", count: 4 },
+      { label: "Qualified Prospects", href: "/leads?status=qualified" },
       { label: "Converted / Closed", href: "/leads?status=converted" },
       { label: "Cold / Lost", href: "/leads?status=lost" },
     ],
@@ -100,7 +100,7 @@ const SECTION_DETAILS = {
     title: "Duplicate Reviews",
     category: "Data Hygiene",
     items: [
-      { label: "Pending Review", href: "/duplicates", count: 1 },
+      { label: "Pending Review", href: "/duplicates" },
       { label: "Resolved Cases", href: "/duplicates?tab=resolved_existing_lead" },
       { label: "All Duplicate Cases", href: "/duplicates?tab=all" },
     ],
@@ -130,7 +130,7 @@ const SECTION_DETAILS = {
     items: [
       { label: "All Active Chats", href: "/inbox" },
       { label: "WhatsApp Direct", href: "/inbox?channel=whatsapp" },
-      { label: "Unread Messages", href: "/inbox?filter=unread", count: 3 },
+      { label: "Unread Messages", href: "/inbox?filter=unread" },
       { label: "Cadence Drip Replies", href: "/inbox?filter=drip" },
     ],
   },
@@ -450,7 +450,7 @@ export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
             });
           })()}
 
-          {/* Quick Shortcuts Box */}
+          {permissions.isManager && (
           <div className="mt-4 pt-3 border-t border-[rgba(71,86,87,0.12)] space-y-1">
             <span className="text-[10px] font-bold tracking-wider text-[#7e939a] uppercase px-2 mb-1 block">
               Quick Shortcuts
@@ -469,17 +469,13 @@ export function CrmSidebar({ isMobileOpen = false, onMobileClose }) {
               <Plus className="w-3.5 h-3.5 text-[#D97706]" />
               <span>Register New Lead</span>
             </button>
-          </div>
+          </div>)}
         </div>
 
         {/* Panel Footer */}
         <div className="p-3 border-t border-[rgba(71,86,87,0.12)] bg-[#F5EEDB]/50 flex items-center justify-between text-[11px] text-[#5A6E71] shrink-0 min-w-[240px]">
           <span className="truncate font-medium">
-            {permissions?.persona?.shortLabel || "Skillyards CRM"} ({visibleNavItems.length}/{NAV_ITEMS.length})
-          </span>
-          <span className="flex items-center gap-1.5 text-emerald-600 font-semibold text-[10.5px]">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Live
+            {permissions?.persona?.label || "Skillyards CRM"} ({visibleNavItems.length}/{NAV_ITEMS.length})
           </span>
         </div>
       </div>

@@ -20,6 +20,7 @@ export const createEnquirySchema = z.object({
 
   message: z.string().min(1, "Message is required").max(1000),
 
+  submissionId: z.string().uuid().optional(),
   captchaToken: z.string().min(1, "Captcha token is required"),
 });
 

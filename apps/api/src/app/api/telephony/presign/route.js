@@ -82,8 +82,7 @@ function getPresignedPutUrl({
 
 async function getHandler(req, { ctx }) {
   const secret = req.headers.get("x-app-secret");
-  const expectedSecret =
-    process.env.CALL_TRACKER_SECRET || "skillyards_call_tracker_secret_default";
+  const expectedSecret = process.env.CALL_TRACKER_SECRET;
 
   if (!secret || secret !== expectedSecret) {
     ctx.warn("CALL_TRACKER_AUTH_FAILURE", { secretProvided: !!secret });

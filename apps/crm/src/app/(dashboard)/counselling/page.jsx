@@ -31,64 +31,6 @@ import { getStatusBadgeClass, formatStatusLabel } from "@/lib/status";
 import { useAuth } from "@/context/AuthContext";
 import CsvImportModal from "@/components/common/CsvImportModal";
 
-const FALLBACK_COUNSELLING_SESSIONS = [
-  {
-    id: "mock-counselling-1",
-    studentName: "Aarav Sharma",
-    phone: "+91 98765 43210",
-    courseInterest: "Full Stack Web Development",
-    ageOrClass: "Final Year B.Tech",
-    counselorName: "Priya Sharma",
-    counselorId: "user-1",
-    bookedByName: "Self / Walk-in",
-    source: "walk_in",
-    outcome: "completed",
-    sessionDate: new Date().toISOString().split("T")[0],
-    notes: "Deeply interested in MERN stack. Offered early bird scholarship.",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "mock-counselling-2",
-    studentName: "Ananya Verma",
-    phone: "+91 98111 22334",
-    courseInterest: "Data Science & AI",
-    ageOrClass: "Working Professional",
-    counselorName: "Rahul Mehta",
-    counselorId: "user-2",
-    bookedByName: "Vikram Telecaller",
-    source: "phone",
-    outcome: "session_booked",
-    sessionDate: new Date().toISOString().split("T")[0],
-    notes: "Follow up call booked for demo lecture review.",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "mock-counselling-3",
-    studentName: "Rohan Kulkarni",
-    phone: "+91 99223 34455",
-    courseInterest: "Cloud Computing & DevOps",
-    ageOrClass: "3rd Year BCA",
-    counselorName: "Priya Sharma",
-    counselorId: "user-1",
-    bookedByName: "Referral Portal",
-    source: "referral",
-    outcome: "enrolled",
-    sessionDate: new Date().toISOString().split("T")[0],
-    notes: "Enrolled in Batch 2026-A. Initial installment confirmed.",
-    createdAt: new Date().toISOString(),
-  },
-];
-
-const FALLBACK_COUNSELLING_SUMMARY = {
-  total: 3,
-  today: 3,
-  upcoming: 1,
-  completed: 1,
-  enrolled: 1,
-  bySource: { walk_in: 1, phone: 1, referral: 1 },
-  byOutcome: { session_booked: 1, completed: 1, enrolled: 1 },
-};
-
 export default function CounsellingPage() {
   const { user, crmRoles } = useAuth();
 
@@ -96,8 +38,7 @@ export default function CounsellingPage() {
     user?.role === "ADMIN" ||
     user?.role === "MANAGER" ||
     crmRoles?.includes("crm_admin") ||
-    crmRoles?.includes("sales_manager") ||
-    crmRoles?.includes("sales_lead");
+    crmRoles?.includes("sales_manager");
 
   // State
   const [sessions, setSessions] = useState([]);
@@ -152,7 +93,7 @@ export default function CounsellingPage() {
     ageOrClass: "",
     courseInterest: "",
     counselorId: "",
-    sessionDate: new Date().toISOString().split("T")[0],
+    sessionDate: new Date(Date.now() + 19800000).toISOString().slice(0, 10),
     source: "walk_in",
     outcome: "session_booked",
     notes: "",
@@ -199,7 +140,7 @@ export default function CounsellingPage() {
       if (sourceFilter !== "all") params.source = sourceFilter;
 
       // Handle date filters
-      const today = new Date();
+      const today = new Date(Date.now() + 19800000);
       const todayStr = today.toISOString().split("T")[0];
 
       if (dateFilter === "today") {
@@ -223,7 +164,9 @@ export default function CounsellingPage() {
       }
 
       // Map tab filter to outcome if specific
-      if (activeTab === "scheduled") {
+      if (activeTab === "cancelled_noshow") {
+        params.outcome = activeTab;
+      } else if (activeTab === "scheduled") {
         params.outcome = "session_booked";
       } else if (activeTab === "completed") {
         params.outcome = "completed";
@@ -240,32 +183,10 @@ export default function CounsellingPage() {
       }
       setIsOffline(false);
     } catch (err) {
-      console.warn("Could not reach backend API for counselling sessions:", err.message);
+      setSessions([]);
+      setSummary({ total: 0, today: 0, upcoming: 0, completed: 0, enrolled: 0, bySource: {}, byOutcome: {} });
       setIsOffline(true);
-      setError(null);
-      let customSessions = [];
-      try {
-        customSessions = JSON.parse(localStorage.getItem("skillyards_custom_counselling_sessions") || "[]");
-      } catch (_) {}
-      const customIds = new Set(customSessions.map((s) => s.id));
-      let merged = [...customSessions, ...FALLBACK_COUNSELLING_SESSIONS.filter((d) => !customIds.has(d.id))];
-      if (search) {
-        const q = search.toLowerCase();
-        merged = merged.filter(
-          (s) =>
-            s.studentName?.toLowerCase().includes(q) ||
-            s.phone?.toLowerCase().includes(q) ||
-            s.courseInterest?.toLowerCase().includes(q)
-        );
-      }
-      setSessions(merged);
-      setSummary({
-        ...FALLBACK_COUNSELLING_SUMMARY,
-        total: merged.length,
-        scheduled: merged.filter((s) => s.outcome === "session_booked").length,
-        completed: merged.filter((s) => s.outcome === "completed").length,
-        enrolled: merged.filter((s) => s.outcome === "enrolled").length,
-      });
+      setError("Unable to load sessions.");
     } finally {
       setLoading(false);
     }
@@ -308,51 +229,14 @@ export default function CounsellingPage() {
         ageOrClass: "",
         courseInterest: "",
         counselorId: "",
-        sessionDate: new Date().toISOString().split("T")[0],
+        sessionDate: new Date(Date.now() + 19800000).toISOString().slice(0, 10),
         source: "walk_in",
         outcome: "session_booked",
         notes: "",
       });
       fetchSessions();
     } catch (err) {
-      console.warn("Backend error during booking, applying optimistic local state update:", err.message);
-      const newSession = {
-        id: `mock-counselling-${Date.now()}`,
-        studentName: bookForm.studentName,
-        phone: bookForm.phone || "",
-        courseInterest: bookForm.courseInterest || "Full Stack Web Development",
-        ageOrClass: bookForm.ageOrClass || "Student",
-        counselorName: staff.find((s) => s.id === bookForm.counselorId)?.name || user?.name || "Priya Sharma",
-        counselorId: bookForm.counselorId || user?.id || "user-1",
-        bookedByName: user?.name || "Current User",
-        source: bookForm.source || "walk_in",
-        outcome: bookForm.outcome || "session_booked",
-        sessionDate: bookForm.sessionDate,
-        notes: bookForm.notes || "Booked session via CRM",
-        createdAt: new Date().toISOString(),
-      };
-      setSessions((prev) => [newSession, ...prev]);
-      setSummary((prev) => ({
-        ...prev,
-        total: (prev.total || 0) + 1,
-        upcoming: (prev.upcoming || 0) + 1,
-        byOutcome: {
-          ...prev.byOutcome,
-          session_booked: ((prev.byOutcome?.session_booked || 0) + 1),
-        },
-      }));
-      setIsBookModalOpen(false);
-      setBookForm({
-        studentName: "",
-        phone: "",
-        ageOrClass: "",
-        courseInterest: "",
-        counselorId: "",
-        sessionDate: new Date().toISOString().split("T")[0],
-        source: "walk_in",
-        outcome: "session_booked",
-        notes: "",
-      });
+      alert(err.message || "Could not save counselling changes.");
     } finally {
       setSubmitting(false);
     }
@@ -372,16 +256,7 @@ export default function CounsellingPage() {
       setRescheduleForm({ newDate: "", reason: "" });
       fetchSessions();
     } catch (err) {
-      console.warn("Backend error during reschedule, applying optimistic local state update:", err.message);
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === rescheduleSession.id
-            ? { ...s, sessionDate: rescheduleForm.newDate, notes: rescheduleForm.reason ? `${s.notes || ""} [Rescheduled: ${rescheduleForm.reason}]`.trim() : s.notes }
-            : s
-        )
-      );
-      setRescheduleSession(null);
-      setRescheduleForm({ newDate: "", reason: "" });
+      alert(err.message || "Could not save counselling changes.");
     } finally {
       setSubmitting(false);
     }
@@ -397,28 +272,7 @@ export default function CounsellingPage() {
       setOutcomeForm({ outcome: "completed", notes: "", nextFollowUpDate: "" });
       fetchSessions();
     } catch (err) {
-      console.warn("Backend error during outcome update, applying optimistic local state update:", err.message);
-      setSessions((prev) =>
-        prev.map((s) =>
-          s.id === outcomeSession.id
-            ? {
-                ...s,
-                outcome: outcomeForm.outcome,
-                notes: outcomeForm.notes ? `${s.notes || ""} [Outcome: ${outcomeForm.notes}]`.trim() : s.notes,
-                nextFollowUpDate: outcomeForm.nextFollowUpDate || s.nextFollowUpDate,
-              }
-            : s
-        )
-      );
-      if (outcomeForm.outcome === "completed" || outcomeForm.outcome === "enrolled") {
-        setSummary((prev) => ({
-          ...prev,
-          completed: outcomeForm.outcome === "completed" ? (prev.completed || 0) + 1 : prev.completed,
-          enrolled: outcomeForm.outcome === "enrolled" ? (prev.enrolled || 0) + 1 : prev.enrolled,
-        }));
-      }
-      setOutcomeSession(null);
-      setOutcomeForm({ outcome: "completed", notes: "", nextFollowUpDate: "" });
+      alert(err.message || "Could not save counselling changes.");
     } finally {
       setSubmitting(false);
     }
@@ -469,7 +323,7 @@ export default function CounsellingPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", `skillyards-counselling-${new Date().toISOString().split("T")[0]}.csv`);
+    link.setAttribute("download", `skillyards-counselling-${new Date(Date.now() + 19800000).toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -485,7 +339,7 @@ export default function CounsellingPage() {
             <span className="crm-badge crm-badge-counselling_scheduled">Track 2</span>
           </div>
           <p className="crm-page-subtitle">
-            Schedule, conduct, and track student counselling appointments with full history and EOD target attribution.
+            Schedule, conduct, and track student counselling appointments and review session history.
           </p>
         </div>
 
@@ -557,10 +411,7 @@ export default function CounsellingPage() {
             </div>
             <div>
               <p className="font-bold text-[#1C2527]">
-                Offline Development Mode (Local Fallback Demo Sessions)
-              </p>
-              <p className="text-[#5A6E71] mt-0.5">
-                Backend server on port 3000 is not reachable. Showing interactive demo counselling sessions. Run <span className="font-mono text-[#2E7559] font-bold">cd apps/api && npm run dev</span> to connect to live database.
+                Counselling data unavailable.
               </p>
             </div>
           </div>
@@ -574,7 +425,7 @@ export default function CounsellingPage() {
         </div>
       )}
 
-      {/* EOD Attribution Banner */}
+      {/* Filtered attendance */}
       <div className="p-5 bg-gradient-to-r from-[#FAF6EE] via-[#F4ECE1] to-[#EBE0CF] border border-[rgba(71,86,87,0.18)] shadow-sm rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-[rgba(46,117,89,0.15)] border border-[rgba(46,117,89,0.25)] flex items-center justify-center shrink-0 text-[#2E7559] shadow-xs">
@@ -583,14 +434,11 @@ export default function CounsellingPage() {
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-bold text-[#1C2527]">
-                Server-Owned EOD Attribution Policy
+                Attendance for current filters
               </h2>
-              <span className="text-[10px] px-2 py-0.5 rounded-md bg-white text-[#2E7559] border border-[rgba(46,117,89,0.25)] font-mono font-bold shadow-xs">
-                SPEC-6 Compliant
-              </span>
             </div>
             <p className="text-xs text-[#5A6E71] mt-0.5">
-              Only sessions marked <span className="text-[#2E7559] font-bold">Completed</span> or <span className="text-[#2E7559] font-bold">Enrolled</span> count toward daily EOD targets. Each completed session reduces dial target by <span className="text-[#1C2527] font-bold">15 dials</span> and connect target by <span className="text-[#1C2527] font-bold">5 connects</span>.
+              Completed and enrolled sessions each count once.
             </p>
           </div>
         </div>
@@ -598,18 +446,10 @@ export default function CounsellingPage() {
         <div className="flex items-center gap-4 shrink-0 bg-white px-4 py-2.5 rounded-xl border border-[rgba(71,86,87,0.14)] shadow-xs">
           <div>
             <span className="text-[10px] uppercase font-bold text-[#5A6E71] block tracking-wider">
-              EOD Attributed Today
+              Attendance
             </span>
             <span className="text-base font-black text-[#2E7559] font-mono">
               {summary.completed + summary.enrolled} Conducted
-            </span>
-          </div>
-          <div className="border-l border-[rgba(71,86,87,0.15)] pl-4">
-            <span className="text-[10px] uppercase font-bold text-[#5A6E71] block tracking-wider">
-              Target Relief
-            </span>
-            <span className="text-xs font-bold text-[#1C2527]">
-              -{(summary.completed + summary.enrolled) * 15} Dials
             </span>
           </div>
         </div>
@@ -658,7 +498,7 @@ export default function CounsellingPage() {
 
         <div className="p-4 bg-[#FAF6EE] border border-[rgba(71,86,87,0.18)] shadow-sm hover:shadow-md transition-all rounded-2xl">
           <div className="flex items-center justify-between text-[#5A6E71] text-xs font-semibold">
-            <span>Conducted (EOD)</span>
+            <span>Completed</span>
             <CheckCircle2 className="w-4 h-4 text-[#2E7559]" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
@@ -713,7 +553,7 @@ export default function CounsellingPage() {
             onClick={() => setActiveTab("completed")}
             className={activeTab === "completed" ? "crm-tab-active" : "crm-tab-inactive"}
           >
-            Completed (EOD)
+            Completed
             <span className={activeTab === "completed" ? "crm-tab-badge-active" : "crm-tab-badge-inactive"}>
               {summary.byOutcome?.completed || 0}
             </span>
@@ -845,9 +685,9 @@ export default function CounsellingPage() {
               <tbody className="crm-tbody">
                 {displayedSessions.map((session) => {
                   const isToday =
-                    session.sessionDate === new Date().toISOString().split("T")[0];
+                    session.sessionDate === new Date(Date.now() + 19800000).toISOString().slice(0, 10);
                   const isPast =
-                    session.sessionDate < new Date().toISOString().split("T")[0] &&
+                    session.sessionDate < new Date(Date.now() + 19800000).toISOString().slice(0, 10) &&
                     session.outcome === "session_booked";
 
                   return (
@@ -967,7 +807,7 @@ export default function CounsellingPage() {
                               });
                             }}
                             className="crm-btn-secondary"
-                            title="Update Outcome & EOD status"
+                            title="Update outcome"
                           >
                             Outcome
                           </button>
@@ -1015,7 +855,7 @@ export default function CounsellingPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold text-white tracking-wide">Schedule / Log Counselling</h3>
-                  <p className="text-[11px] text-[#7e939a]">Register student session and attribute targets</p>
+                  <p className="text-[11px] text-[#7e939a]">Register a counselling session</p>
                 </div>
               </div>
               <button
@@ -1122,7 +962,6 @@ export default function CounsellingPage() {
                   >
                     <option value="session_booked">Session Booked (Upcoming)</option>
                     <option value="completed">Completed (Direct Walk-in)</option>
-                    <option value="enrolled">Enrolled on Spot</option>
                     <option value="follow_up">Follow-up Required</option>
                   </select>
                 </div>
@@ -1250,7 +1089,7 @@ export default function CounsellingPage() {
         </div>
       )}
 
-      {/* --- MODAL: MARK OUTCOME & EOD ATTRIBUTION --- */}
+      {/* --- MODAL: MARK OUTCOME --- */}
       {outcomeSession && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md p-4 transition-all">
           <div className="w-full max-w-md bg-[#FAF6EE] border border-[rgba(71,86,87,0.2)] rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
@@ -1295,8 +1134,7 @@ export default function CounsellingPage() {
                     onChange={(e) => setOutcomeForm({ ...outcomeForm, outcome: e.target.value })}
                     className="crm-select"
                   >
-                    <option value="completed">Completed (Conducted - Attributed to EOD)</option>
-                    <option value="enrolled">Enrolled / Converted (Conducted + Admission)</option>
+                    <option value="completed">Completed</option>
                     <option value="follow_up">Follow-up Required (Requires another touchpoint)</option>
                     <option value="not_interested">Not Interested (Closed Lost)</option>
                     <option value="no_show">No Show (Candidate did not attend)</option>
@@ -1327,12 +1165,6 @@ export default function CounsellingPage() {
                     className="crm-textarea"
                   />
                 </div>
-
-                {(outcomeForm.outcome === "completed" || outcomeForm.outcome === "enrolled") && (
-                  <div className="p-3 rounded-xl bg-white border border-[rgba(74,109,124,0.25)] text-xs text-[#2A5766]">
-                    <strong>⚡ Automatic EOD Target Relief:</strong> This session will automatically credit to the counselor's End-of-Day attainment report, reducing dial and connect targets.
-                  </div>
-                )}
 
                 <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-[rgba(71,86,87,0.14)]">
                   <button
@@ -1462,73 +1294,31 @@ export default function CounsellingPage() {
           { key: "studentName", label: "Student Name", required: true, aliases: ["name", "fullname", "student"] },
           { key: "phone", label: "Phone", required: true, aliases: ["mobile", "contact", "phonenumber"] },
           { key: "courseInterest", label: "Course Interest", required: false, aliases: ["course", "program"], defaultValue: "Full Stack Web Development" },
-          { key: "sessionDate", label: "Session Date", required: false, aliases: ["date", "scheduledate"], defaultValue: new Date().toISOString().split("T")[0] },
+          { key: "sessionDate", label: "Session Date", required: false, aliases: ["date", "scheduledate"], defaultValue: new Date(Date.now() + 19800000).toISOString().slice(0, 10) },
           { key: "counselorName", label: "Counselor", required: false, aliases: ["counsellor", "mentor", "assignedto"], defaultValue: "Priya Sharma" },
           { key: "source", label: "Source", required: false, aliases: ["channel", "origin"], defaultValue: "walk_in" },
           { key: "outcome", label: "Outcome", required: false, aliases: ["status", "stage"], defaultValue: "session_booked" },
         ]}
         sampleRows={[
-          ["Siddharth Rao", "+91 98333 11223", "Full Stack Web Development", new Date().toISOString().split("T")[0], "Priya Sharma", "walk_in", "session_booked"],
-          ["Pooja Nair", "+91 98444 22334", "Data Science & AI", new Date().toISOString().split("T")[0], "Vikram Malhotra", "web_form", "completed"],
+          ["Siddharth Rao", "+91 98333 11223", "Full Stack Web Development", new Date(Date.now() + 19800000).toISOString().slice(0, 10), "Priya Sharma", "walk_in", "session_booked"],
+          ["Pooja Nair", "+91 98444 22334", "Data Science & AI", new Date(Date.now() + 19800000).toISOString().slice(0, 10), "Vikram Malhotra", "web_form", "completed"],
         ]}
-        onImport={async ({ rows }) => {
-          const now = Date.now();
-          let apiSaved = 0;
-          const offlineSessions = [];
-
-          for (let i = 0; i < rows.length; i++) {
-            const r = rows[i];
-            const payload = {
-              studentName: r.studentName,
-              phone: r.phone,
-              courseInterest: r.courseInterest || "Full Stack Web Development",
-              sessionDate: r.sessionDate || new Date().toISOString().split("T")[0],
-              counselorName: r.counselorName || user?.name || "Priya Sharma",
-              bookedByName: user?.name || "CSV Import",
-              source: r.source || "walk_in",
-              outcome: r.outcome || "session_booked",
-              notes: "Imported via CSV bulk upload",
-            };
-
+        onImport={async ({ rows, rowNumbers }) => {
+          let importedCount = 0;
+          const errors = [];
+          for (const [index, row] of rows.entries()) {
             try {
-              await crmApi.createCounselling(payload);
-              apiSaved++;
-            } catch (_) {
-              offlineSessions.push({
-                id: `couns-csv-${now}-${i}`,
-                ...payload,
-                ageOrClass: "CSV Imported",
-                createdAt: new Date(now - i * 1000).toISOString(),
-              });
+              const matches = staff.filter(member => member.name === row.counselorName);
+              if (row.counselorName && matches.length !== 1) throw new Error("Unknown or ambiguous counsellor");
+              await crmApi.createCounselling({ ...row, counselorId: matches[0]?.id || user.id });
+              importedCount++;
+            } catch (err) {
+              errors.push(`Row ${rowNumbers[index]} — ${err.message}`);
             }
           }
-
-          if (offlineSessions.length > 0) {
-            try {
-              const existing = JSON.parse(localStorage.getItem("skillyards_custom_counselling_sessions") || "[]");
-              localStorage.setItem(
-                "skillyards_custom_counselling_sessions",
-                JSON.stringify([...offlineSessions, ...(Array.isArray(existing) ? existing : [])])
-              );
-            } catch (e) {
-              console.warn("Failed saving counselling CSV locally:", e);
-            }
-          }
-
           await fetchSessions();
-          return {
-            importedCount: apiSaved + offlineSessions.length,
-            skippedCount: 0,
-            failedCount: 0,
-            modeLabel:
-              apiSaved > 0
-                ? "Synced Sessions to Live Server"
-                : "Saved Locally (Offline Mode)",
-            note:
-              offlineSessions.length > 0 && apiSaved === 0
-                ? "Backend API offline — sessions stored locally"
-                : "",
-          };
+          return { importedCount, failedCount: errors.length, skippedCount: 0,
+            modeLabel: "Database import", note: errors.join(" · ") };
         }}
       />
     </div>

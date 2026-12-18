@@ -14,7 +14,6 @@ export const runtimePaymentEvents = [];
 /**
  * Creates a Razorpay Payment Link.
  * If RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET are set, calls the official Razorpay v1 API.
- * Otherwise, generates an authentic simulation link with live UPI QR and webhook support.
  */
 export async function createRazorpayPaymentLink({
   amount,
@@ -37,7 +36,6 @@ export async function createRazorpayPaymentLink({
   const cleanPhone = (studentPhone || "").replace(/[^0-9]/g, "");
   const formattedPhone = cleanPhone.length === 10 ? `+91${cleanPhone}` : `+${cleanPhone}`;
 
-  const linkId = `plink_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
   const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000).toISOString();
 
   // 1. If real Razorpay keys are configured in environment
@@ -102,58 +100,19 @@ export async function createRazorpayPaymentLink({
         runtimePaymentLinks.set(data.id, record);
         return record;
       }
-      console.warn("Razorpay API live link creation fallback to simulation:", data);
+      throw new Error("Razorpay did not confirm payment link creation");
     } catch (err) {
-      console.error("Razorpay API call error:", err.message);
+      throw new Error("Payment link unavailable", { cause: err });
     }
   }
-
-  // 2. Realistic Simulation Mode (Production fallback)
-  const shortSlug = Math.random().toString(36).substring(2, 8).toLowerCase();
-  const shortUrl = `https://rzp.io/l/sky_${shortSlug}`;
-  
-  // Standard NPCI UPI Intent Format supported by PhonePe, GPay, Paytm, BHIM
-  const upiIntent = `upi://pay?pa=skillyards.tuition@icici&pn=Skillyards%20Versatility&am=${numAmount}&cu=INR&tn=${encodeURIComponent(
-    `${purpose} - ${studentName}`
-  )}`;
-  
-  // High-resolution instant QR code endpoint
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&margin=10&data=${encodeURIComponent(
-    upiIntent
-  )}`;
-
-  const record = {
-    id: linkId,
-    short_url: shortUrl,
-    amount: numAmount,
-    currency: "INR",
-    status: "created",
-    purpose,
-    studentName,
-    studentPhone: formattedPhone,
-    studentEmail,
-    courseName,
-    cohortName,
-    installmentId,
-    studentId,
-    leadId,
-    upi_intent: upiIntent,
-    qr_code_url: qrCodeUrl,
-    createdAt: new Date().toISOString(),
-    expiresAt,
-    isLiveRazorpay: false,
-  };
-
-  runtimePaymentLinks.set(linkId, record);
-  return record;
+  throw new Error("Razorpay is not configured");
 }
 
 /**
  * Validates Razorpay Webhook Signature using HMAC-SHA256
  */
 export function verifyRazorpayWebhookSignature({ bodyString, signature, secret }) {
-  if (!secret) return true; // Graceful in test environments
-  if (!signature) return false;
+  if (!secret || !/^[a-f0-9]{64}$/.test(signature)) return false;
 
   try {
     const expectedSignature = crypto

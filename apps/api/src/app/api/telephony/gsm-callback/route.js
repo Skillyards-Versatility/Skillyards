@@ -1,3 +1,4 @@
+import { isRecordingKey } from "@repo/db/call-recordings";
 import { db, followUps, users } from "@repo/db";
 import { createProtectedRoute } from "@/lib/middleware";
 import { uploadAudioToR2 } from "@/integrations/r2/r2.client";
@@ -5,8 +6,7 @@ import { and, eq, gte, lte } from "drizzle-orm";
 
 async function postHandler(req, { ctx }) {
   const secret = req.headers.get("x-app-secret");
-  const expectedSecret =
-    process.env.CALL_TRACKER_SECRET || "skillyards_call_tracker_secret_default";
+  const expectedSecret = process.env.CALL_TRACKER_SECRET;
 
   if (!secret || secret !== expectedSecret) {
     ctx.warn("CALL_TRACKER_AUTH_FAILURE", { secretProvided: !!secret });
@@ -142,6 +142,9 @@ async function postHandler(req, { ctx }) {
   // 2. Process Audio if exists
   let recordingUrl = null;
   if (recording_key) {
+    if (!isRecordingKey(recording_key, activeTelecallerId)) {
+      return Response.json({ success: false, message: "Invalid recording" }, { status: 400 });
+    }
     recordingUrl = recording_key;
   } else if (recording_base64) {
     try {
@@ -188,28 +191,6 @@ async function postHandler(req, { ctx }) {
     });
 
     // Auto auditing disabled by administrator. Audits are now triggered manually via the UI.
-    if (false && recordingUrl && outcome === "reached") {
-      (async () => {
-        try {
-          const aiServiceUrl =
-            process.env.AI_SERVICE_URL || "http://localhost:3005";
-
-          fetch(`${aiServiceUrl}/api/audit`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              followUpId: inserted.id,
-              recordingUrl: recordingUrl,
-            }),
-          }).catch((err) =>
-            console.error("AI service dispatcher connection failed:", err),
-          );
-        } catch (dispatchErr) {
-          console.error("AI service trigger dispatch failed:", dispatchErr);
-        }
-      })();
-    }
-
     return Response.json({ success: true, message: "Call Logged" });
   } catch (dbError) {
     ctx.error("DB_LOGGING_FAILED", { error: dbError.message });

@@ -3,7 +3,7 @@ import { db } from "@repo/db";
 import { leads, students, payments, counsellingSessions } from "@repo/db/schema";
 import { count, sql } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 
 const CRM_SYSTEM_INSTRUCTION = `You are "SkillYards CRM Copilot", an expert, friendly, concise AI assistant embedded inside the SkillYards Sales & Admissions CRM.
@@ -185,4 +185,4 @@ async function chatbotHandler(req, { ctx }) {
   }
 }
 
-export const POST = createProtectedRoute(chatbotHandler, { policy: canAccessCrm });
+export const POST = createProtectedRoute(chatbotHandler, { policy: crmReleaseHold });

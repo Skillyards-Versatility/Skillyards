@@ -7,10 +7,12 @@ import {
   jsonb,
   boolean,
 } from "drizzle-orm/pg-core";
+import { leads } from "./leads.js";
 import { users } from "./users.js";
 
 export const followUps = pgTable("follow_ups", {
   id: uuid("id").defaultRandom().primaryKey(),
+  leadId: uuid("lead_id").references(() => leads.id),
   leadPhone: text("lead_phone").notNull(),
   telecallerId: uuid("telecaller_id")
     .references(() => users.id, { onDelete: "cascade" })

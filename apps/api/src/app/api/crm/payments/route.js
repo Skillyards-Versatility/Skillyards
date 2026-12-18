@@ -1,5 +1,5 @@
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 import { runtimePaymentLinks, runtimePaymentEvents } from "@/lib/razorpay";
 
@@ -43,5 +43,5 @@ async function getPaymentsHandler(req, { ctx }) {
 }
 
 export const GET = createProtectedRoute(getPaymentsHandler, {
-  policy: canAccessCrm,
+  policy: crmReleaseHold,
 });

@@ -1,20 +1,14 @@
 import { createProtectedRoute } from "@/lib/middleware";
 import { canAccessCrm } from "@/modules/crm/crm.permissions";
-import { createLeadService } from "@/modules/crm/crm.lead.service";
+import { createLeadService, VALID_STATUSES } from "@/modules/crm/crm.lead.service";
 import { normalizePhone, normalizeEmail } from "@/utils/normalization";
 import { db } from "@repo/db";
 import { leads } from "@repo/db/schema";
 import { success, error } from "@/utils/response";
 
+import { findEligibleReps } from "@/modules/crm/crm.assignment.repository";
+
 const MAX_IMPORT_BATCH = 500;
-const ALLOWED_STATUSES = new Set([
-  "new",
-  "contacted",
-  "follow_up",
-  "qualified",
-  "enrolled",
-  "lost",
-]);
 
 async function importLeadsHandler(req, { ctx }) {
   try {
@@ -52,6 +46,7 @@ async function importLeadsHandler(req, { ctx }) {
       }
     }
 
+    const reps = await findEligibleReps();
     const importedLeads = [];
     const rowErrors = [];
     let skippedCount = 0;
@@ -87,7 +82,12 @@ async function importLeadsHandler(req, { ctx }) {
         .trim()
         .toLowerCase()
         .replace(/\s+/g, "_");
-      const status = ALLOWED_STATUSES.has(rawStatus) ? rawStatus : "new";
+      const status = rawStatus;
+      const matches = raw.assignedToUserName ? reps.filter(rep => rep.name === raw.assignedToUserName.trim()) : [];
+      if (!VALID_STATUSES.includes(status) || (raw.assignedToUserName && matches.length !== 1)) {
+        rowErrors.push({ row: rowNum, reason: "Unknown status or ambiguous representative" });
+        continue;
+      }
 
       try {
         const created = await createLeadService(
@@ -96,7 +96,8 @@ async function importLeadsHandler(req, { ctx }) {
             phone,
             email,
             status,
-            assignedToUserId: raw.assignedToUserId || null,
+            assignedToUserId: matches[0]?.id || raw.assignedToUserId || null,
+            enquiryCourse: raw.enquiryCourse || null,
           },
           ctx.session?.userId,
           ctx.requestId

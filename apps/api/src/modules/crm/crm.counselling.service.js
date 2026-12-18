@@ -13,14 +13,13 @@ import {
 } from "./crm.lead.repository";
 import { normalizePhone } from "@/utils/normalization";
 import { db } from "@repo/db";
-import { leads } from "@repo/db/schema";
+import { leads, counsellingSessions } from "@repo/db/schema";
 import { eq } from "drizzle-orm";
 
 const VALID_OUTCOMES = [
   "session_booked",
   "scheduled",
   "completed",
-  "enrolled",
   "follow_up",
   "not_interested",
   "no_response",
@@ -112,96 +111,90 @@ export async function createCounsellingSessionService(
   actorUserId,
   requestId
 ) {
-  const {
-    studentName,
-    phone,
-    ageOrClass,
-    courseInterest,
-    source = "walk_in",
-    outcome = "session_booked",
-    notes,
-    sessionDate,
-    nextFollowUpDate,
-    counselorId,
-    leadId,
-  } = payload;
+  return db.transaction(async (tx) => {
+    const {
+      studentName,
+      phone,
+      ageOrClass,
+      courseInterest,
+      source = "walk_in",
+      outcome = "session_booked",
+      notes,
+      sessionDate,
+      nextFollowUpDate,
+      counselorId,
+      leadId,
+    } = payload;
 
-  if (!studentName?.trim()) {
-    throw new Error("Student name is required");
-  }
+    if (!studentName?.trim()) {
+      throw new Error("Student name is required");
+    }
 
-  if (!sessionDate) {
-    throw new Error("Session date is required (YYYY-MM-DD)");
-  }
+    if (!sessionDate) {
+      throw new Error("Session date is required (YYYY-MM-DD)");
+    }
 
-  const normalizedPhone = phone ? normalizePhone(phone) : null;
-  const finalCounselorId = counselorId || actorUserId;
+    const normalizedPhone = phone ? normalizePhone(phone) : null;
+    const finalCounselorId = counselorId || actorUserId;
 
-  const created = await insertCounsellingSessionRecord({
-    counselorId: finalCounselorId,
-    bookedById: actorUserId,
-    studentName: studentName.trim(),
-    phone: normalizedPhone,
-    ageOrClass: ageOrClass || null,
-    courseInterest: courseInterest || null,
-    source: VALID_SOURCES.includes(source) ? source : "walk_in",
-    outcome: VALID_OUTCOMES.includes(outcome) ? outcome : "session_booked",
-    notes: notes || null,
-    sessionDate,
-    nextFollowUpDate: nextFollowUpDate || null,
-  });
+    if (!VALID_OUTCOMES.includes(outcome)) throw new Error("Invalid counselling outcome");
+    if (leadId) await tx.select({ id: leads.id }).from(leads).where(eq(leads.id, leadId)).for("update");
+    const linkedLead = leadId ? await findLeadById(leadId, tx) : null;
+    if (leadId && !linkedLead) throw new Error("Lead not found");
+    const created = await insertCounsellingSessionRecord({
+      leadId: linkedLead?.id ?? null,
+      counselorId: finalCounselorId,
+      bookedById: actorUserId,
+      studentName: studentName.trim(),
+      phone: normalizedPhone,
+      ageOrClass: ageOrClass || null,
+      courseInterest: courseInterest || null,
+      source: VALID_SOURCES.includes(source) ? source : "walk_in",
+      outcome: VALID_OUTCOMES.includes(outcome) ? outcome : "session_booked",
+      notes: notes || null,
+      sessionDate,
+      nextFollowUpDate: nextFollowUpDate || null,
+    }, tx);
 
-  // Record audit event for session creation
-  await recordAuditEvent({
-    actorUserId,
-    action: "COUNSELLING_SESSION_SCHEDULED",
-    entityType: "counselling_session",
-    entityId: created.id,
-    reason: notes || `Session booked with counselor`,
-    afterSnapshot: created,
-    requestId,
-  });
-
-  // Check if there is an associated lead to link
-  let linkedLead = null;
-  if (leadId) {
-    linkedLead = await findLeadById(leadId);
-  } else if (normalizedPhone) {
-    const [matching] = await db
-      .select()
-      .from(leads)
-      .where(eq(leads.normalizedPhone, normalizedPhone))
-      .limit(1);
-    linkedLead = matching || null;
-  }
-
-  if (linkedLead) {
-    // Record audit event on lead timeline
+    // Record audit event for session creation
     await recordAuditEvent({
       actorUserId,
       action: "COUNSELLING_SESSION_SCHEDULED",
-      entityType: "lead",
-      entityId: linkedLead.id,
-      reason: `Counselling session scheduled for ${sessionDate}`,
-      afterSnapshot: {
-        sessionId: created.id,
-        sessionDate,
-        counselorId: finalCounselorId,
-        studentName,
-        courseInterest,
-      },
+      entityType: "counselling_session",
+      entityId: created.id,
+      reason: notes || `Session booked with counselor`,
+      afterSnapshot: created,
       requestId,
-    });
+    }, tx);
 
-    // Advance lead status if new or contacted
-    if (["new", "contacted", "follow_up"].includes(linkedLead.status)) {
-      await updateLead(linkedLead.id, {
-        status: "counselling_scheduled",
-      });
+    if (linkedLead) {
+      // Record audit event on lead timeline
+      await recordAuditEvent({
+        actorUserId,
+        action: "COUNSELLING_SESSION_SCHEDULED",
+        entityType: "lead",
+        entityId: linkedLead.id,
+        reason: `Counselling session scheduled for ${sessionDate}`,
+        afterSnapshot: {
+          sessionId: created.id,
+          sessionDate,
+          counselorId: finalCounselorId,
+          studentName,
+          courseInterest,
+        },
+        requestId,
+      }, tx);
+
+      // Advance lead status if new or contacted
+      if (["new", "contacted", "follow_up"].includes(linkedLead.status)) {
+        await updateLead(linkedLead.id, {
+          status: "counselling_scheduled",
+        }, tx);
+      }
     }
-  }
 
-  return created;
+    return created;
+  });
 }
 
 /**
@@ -213,65 +206,68 @@ export async function rescheduleCounsellingSessionService(
   actorUserId,
   requestId
 ) {
-  if (!newDate) {
-    throw new Error("New session date is required (YYYY-MM-DD)");
-  }
+  return db.transaction(async (tx) => {
+    await tx.select({ id: counsellingSessions.id }).from(counsellingSessions).where(eq(counsellingSessions.id, id)).for("update");
+    if (!newDate) {
+      throw new Error("New session date is required (YYYY-MM-DD)");
+    }
 
-  const existing = await findCounsellingSessionById(id);
-  if (!existing) {
-    throw new Error("Counselling session not found");
-  }
+    const existing = await findCounsellingSessionById(id, tx);
+    if (!existing) {
+      throw new Error("Counselling session not found");
+    }
 
-  const prevDate = existing.sessionDate;
+    const prevDate = existing.sessionDate;
 
-  // Append reschedule note to notes
-  const rescheduleLog = `[Rescheduled on ${new Date().toLocaleDateString("en-GB")}: from ${prevDate} to ${newDate} - Reason: ${reason}]`;
-  const updatedNotes = existing.notes
-    ? `${existing.notes}\n${rescheduleLog}`
-    : rescheduleLog;
+    // Append reschedule note to notes
+    const rescheduleLog = `[Rescheduled on ${new Date().toLocaleDateString("en-GB")}: from ${prevDate} to ${newDate} - Reason: ${reason}]`;
+    const updatedNotes = existing.notes
+      ? `${existing.notes}\n${rescheduleLog}`
+      : rescheduleLog;
 
-  const [updated] = await updateCounsellingSessionRecord(id, {
-    sessionDate: newDate,
-    notes: updatedNotes,
-  });
-
-  // Record audit event preserving previous time, new time, actor, and reason
-  await recordAuditEvent({
-    actorUserId,
-    action: "COUNSELLING_SESSION_RESCHEDULED",
-    entityType: "counselling_session",
-    entityId: id,
-    reason,
-    beforeSnapshot: {
-      sessionDate: prevDate,
-    },
-    afterSnapshot: {
+    const updated = await updateCounsellingSessionRecord(id, {
       sessionDate: newDate,
-      reason,
-      rescheduledAt: new Date().toISOString(),
-    },
-    requestId,
-  });
+      notes: updatedNotes,
+    }, tx);
 
-  // If lead is linked, also append to lead audit history
-  if (existing.leadId) {
+    // Record audit event preserving previous time, new time, actor, and reason
     await recordAuditEvent({
       actorUserId,
       action: "COUNSELLING_SESSION_RESCHEDULED",
-      entityType: "lead",
-      entityId: existing.leadId,
-      reason: `Counselling session rescheduled from ${prevDate} to ${newDate}: ${reason}`,
+      entityType: "counselling_session",
+      entityId: id,
+      reason,
+      beforeSnapshot: {
+        sessionDate: prevDate,
+      },
       afterSnapshot: {
-        sessionId: id,
-        previousDate: prevDate,
-        newDate,
+        sessionDate: newDate,
         reason,
+        rescheduledAt: new Date().toISOString(),
       },
       requestId,
-    });
-  }
+    }, tx);
 
-  return updated;
+    // If lead is linked, also append to lead audit history
+    if (existing.leadId) {
+      await recordAuditEvent({
+        actorUserId,
+        action: "COUNSELLING_SESSION_RESCHEDULED",
+        entityType: "lead",
+        entityId: existing.leadId,
+        reason: `Counselling session rescheduled from ${prevDate} to ${newDate}: ${reason}`,
+        afterSnapshot: {
+          sessionId: id,
+          previousDate: prevDate,
+          newDate,
+          reason,
+        },
+        requestId,
+      }, tx);
+    }
+
+    return updated;
+  });
 }
 
 /**
@@ -283,103 +279,111 @@ export async function updateCounsellingStatusService(
   actorUserId,
   requestId
 ) {
-  if (!outcome || !VALID_OUTCOMES.includes(outcome)) {
-    throw new Error(`Invalid outcome. Expected one of: ${VALID_OUTCOMES.join(", ")}`);
-  }
+  return db.transaction(async (tx) => {
+    await tx.select({ id: counsellingSessions.id }).from(counsellingSessions).where(eq(counsellingSessions.id, id)).for("update");
+    if (!outcome || !VALID_OUTCOMES.includes(outcome)) {
+      throw new Error(`Invalid outcome. Expected one of: ${VALID_OUTCOMES.join(", ")}`);
+    }
 
-  const existing = await findCounsellingSessionById(id);
-  if (!existing) {
-    throw new Error("Counselling session not found");
-  }
+    const existing = await findCounsellingSessionById(id, tx);
+    if (!existing) {
+      throw new Error("Counselling session not found");
+    }
 
-  const updateFields = {
-    outcome,
-    notes: notes !== undefined ? notes : existing.notes,
-  };
-
-  if (nextFollowUpDate !== undefined) {
-    updateFields.nextFollowUpDate = outcome === "follow_up" ? nextFollowUpDate : null;
-  }
-
-  const [updated] = await updateCounsellingSessionRecord(id, updateFields);
-
-  const isCompleted = outcome === "completed" || outcome === "enrolled";
-
-  // Record audit event
-  await recordAuditEvent({
-    actorUserId,
-    action: isCompleted ? "COUNSELLING_SESSION_COMPLETED" : "COUNSELLING_SESSION_STATUS_CHANGED",
-    entityType: "counselling_session",
-    entityId: id,
-    reason: notes || `Outcome set to ${outcome}`,
-    beforeSnapshot: {
-      outcome: existing.outcome,
-      notes: existing.notes,
-    },
-    afterSnapshot: {
+    const updateFields = {
       outcome,
-      notes: updateFields.notes,
-      eodAttributed: isCompleted,
-    },
-    requestId,
-  });
+      notes: notes !== undefined ? notes : existing.notes,
+    };
 
-  // Sync with canonical lead if present
-  if (existing.leadId) {
-    let nextLeadStatus = undefined;
-
-    if (outcome === "enrolled") {
-      nextLeadStatus = "converted";
-    } else if (outcome === "completed") {
-      nextLeadStatus = "counselled";
-    } else if (outcome === "follow_up") {
-      nextLeadStatus = "follow_up";
-    } else if (outcome === "not_interested") {
-      nextLeadStatus = "lost";
+    if (nextFollowUpDate !== undefined) {
+      updateFields.nextFollowUpDate = outcome === "follow_up" ? nextFollowUpDate || null : null;
     }
 
-    if (nextLeadStatus && nextLeadStatus !== existing.leadStatus) {
-      await updateLead(existing.leadId, { status: nextLeadStatus });
-    }
+    const updated = await updateCounsellingSessionRecord(id, updateFields, tx);
 
+    const isCompleted = outcome === "completed" || outcome === "enrolled";
+
+    // Record audit event
     await recordAuditEvent({
       actorUserId,
       action: isCompleted ? "COUNSELLING_SESSION_COMPLETED" : "COUNSELLING_SESSION_STATUS_CHANGED",
-      entityType: "lead",
-      entityId: existing.leadId,
-      reason: `Counselling session outcome: ${outcome}`,
+      entityType: "counselling_session",
+      entityId: id,
+      reason: notes || `Outcome set to ${outcome}`,
+      beforeSnapshot: {
+        outcome: existing.outcome,
+        notes: existing.notes,
+      },
       afterSnapshot: {
-        sessionId: id,
         outcome,
-        leadStatus: nextLeadStatus || existing.leadStatus,
+        notes: updateFields.notes,
+        eodAttributed: isCompleted,
       },
       requestId,
-    });
-  }
+    }, tx);
 
-  return updated;
+    // Sync with canonical lead if present
+    if (existing.leadId) {
+      let nextLeadStatus = undefined;
+
+      if (outcome === "completed") {
+        nextLeadStatus = "counselled";
+      } else if (outcome === "follow_up") {
+        nextLeadStatus = "follow_up";
+      } else if (outcome === "not_interested") {
+        nextLeadStatus = "lost";
+      }
+
+      const [current] = await tx.select({status: leads.status}).from(leads)
+        .where(eq(leads.id, existing.leadId)).for("update");
+      existing.leadStatus = current.status;
+      if (existing.leadStatus === "converted") nextLeadStatus = undefined;
+      if (nextLeadStatus && nextLeadStatus !== existing.leadStatus) {
+        await updateLead(existing.leadId, { status: nextLeadStatus }, tx);
+      }
+
+      await recordAuditEvent({
+        actorUserId,
+        action: isCompleted ? "COUNSELLING_SESSION_COMPLETED" : "COUNSELLING_SESSION_STATUS_CHANGED",
+        entityType: "lead",
+        entityId: existing.leadId,
+        reason: `Counselling session outcome: ${outcome}`,
+        afterSnapshot: {
+          sessionId: id,
+          outcome,
+          leadStatus: nextLeadStatus || existing.leadStatus,
+        },
+        requestId,
+      }, tx);
+    }
+
+    return updated;
+  });
 }
 
 /**
  * Delete session record (Admin only).
  */
 export async function deleteCounsellingSessionService(id, actorUserId, requestId) {
-  const existing = await findCounsellingSessionById(id);
-  if (!existing) {
-    throw new Error("Counselling session not found");
-  }
+  return db.transaction(async (tx) => {
+    await tx.select({ id: counsellingSessions.id }).from(counsellingSessions).where(eq(counsellingSessions.id, id)).for("update");
+    const existing = await findCounsellingSessionById(id, tx);
+    if (!existing) {
+      throw new Error("Counselling session not found");
+    }
 
-  const [deleted] = await deleteCounsellingSessionRecord(id);
+    const deleted = await deleteCounsellingSessionRecord(id, tx);
 
-  await recordAuditEvent({
-    actorUserId,
-    action: "COUNSELLING_SESSION_DELETED",
-    entityType: "counselling_session",
-    entityId: id,
-    reason: "Session deleted by admin",
-    beforeSnapshot: existing,
-    requestId,
+    await recordAuditEvent({
+      actorUserId,
+      action: "COUNSELLING_SESSION_DELETED",
+      entityType: "counselling_session",
+      entityId: id,
+      reason: "Session deleted by admin",
+      beforeSnapshot: existing,
+      requestId,
+    }, tx);
+
+    return deleted;
   });
-
-  return deleted;
 }

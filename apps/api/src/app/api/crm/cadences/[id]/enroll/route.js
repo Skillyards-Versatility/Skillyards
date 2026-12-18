@@ -2,7 +2,7 @@ import { db } from "@repo/db";
 import { crmAuditEvents, leads } from "@repo/db/schema";
 import { inArray, eq } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -61,4 +61,4 @@ async function postEnrollLeadHandler(req, { ctx, params }) {
   }
 }
 
-export const POST = createProtectedRoute(postEnrollLeadHandler, { policy: canAccessCrm });
+export const POST = createProtectedRoute(postEnrollLeadHandler, { policy: crmReleaseHold });

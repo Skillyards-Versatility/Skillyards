@@ -1,3 +1,4 @@
+import { requestCallAudit } from "@repo/db/call-recordings";
 import { db, followUps, users } from "@repo/db";
 import { createProtectedRoute } from "@/lib/middleware";
 import { uploadAudioToR2 } from "@/integrations/r2/r2.client";
@@ -5,8 +6,7 @@ import { eq } from "drizzle-orm";
 
 async function postHandler(req, { ctx }) {
   const secret = req.headers.get("x-app-secret");
-  const expectedSecret =
-    process.env.CALL_TRACKER_SECRET || "skillyards_call_tracker_secret_default";
+  const expectedSecret = process.env.CALL_TRACKER_SECRET;
 
   if (!secret || secret !== expectedSecret) {
     ctx.warn("CALL_TRACKER_AUTH_FAILURE", { secretProvided: !!secret });
@@ -102,23 +102,15 @@ async function postHandler(req, { ctx }) {
 
     // 4. Trigger AI Audit service
     if (outcome === "reached") {
-      const aiServiceUrl =
-        process.env.AI_SERVICE_URL || "http://localhost:3005";
-      fetch(`${aiServiceUrl}/api/audit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          followUpId: inserted.id,
-          recordingUrl: recordingKey,
-        }),
-      }).catch((err) =>
-        console.error("AI service trigger failed for custom recording:", err),
-      );
+      if (!await requestCallAudit(inserted.id)) {
+        inserted.aiStatus = "failed";
+        await db.update(followUps).set({ aiStatus: "failed" }).where(eq(followUps.id, inserted.id));
+      }
     }
 
     return Response.json({
       success: true,
-      message: "Recording uploaded and analysis triggered successfully",
+      message: "Recording uploaded",
       call: {
         id: inserted.id,
         leadPhone: inserted.leadPhone,

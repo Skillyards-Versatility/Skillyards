@@ -2,7 +2,7 @@ import { db } from "@repo/db";
 import { crmAuditEvents, leads } from "@repo/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 import { DEMO_CADENCES } from "../route.js";
 
@@ -124,5 +124,5 @@ async function patchCadenceHandler(req, { ctx, params }) {
   }
 }
 
-export const GET = createProtectedRoute(getCadenceDetailHandler, { policy: canAccessCrm });
-export const PATCH = createProtectedRoute(patchCadenceHandler, { policy: canAccessCrm });
+export const GET = createProtectedRoute(getCadenceDetailHandler, { policy: crmReleaseHold });
+export const PATCH = createProtectedRoute(patchCadenceHandler, { policy: crmReleaseHold });

@@ -5,27 +5,19 @@
  * Run with: node docs/test-telemetry.js
  */
 
-import { neon } from "@neondatabase/serverless";
-
-const dbUrl =
-  "postgresql://neondb_owner:npg_3Ziyfzo1MVng@ep-old-cell-aepno7oh-pooler.c-2.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require";
-const sql = neon(dbUrl);
+// Use only a synthetic telecaller from an isolated local test database.
+const telecallerId = process.env.TEST_TELECALLER_ID;
+const secret = process.env.CALL_TRACKER_SECRET;
+if (!telecallerId || !secret) {
+  throw new Error("Set TEST_TELECALLER_ID and CALL_TRACKER_SECRET for local testing");
+}
 
 // Base64 encoding of a tiny valid 1-second silent MP3
 const MOCK_AUDIO_BASE64 = "/+MYxAAAAANIAAAAAExBTUUzLjk5rQAAAAAAAAAA";
 
 async function simulate() {
-  console.log("Fetching a valid telecaller ID from users table...");
-  const users = await sql`SELECT id, name, email FROM users LIMIT 1`;
-  if (users.length === 0) {
-    console.error("No users found in database to simulate telecaller ID.");
-    return;
-  }
-  const telecaller = users[0];
-  console.log(`Using telecaller: ${telecaller.name} (${telecaller.id})`);
-
   const payload = {
-    telecaller_id: telecaller.id,
+    telecaller_id: telecallerId,
     to_number: "+919999988888",
     call_duration_seconds: 45,
     recording_ext: "mp3",
@@ -33,7 +25,6 @@ async function simulate() {
     recording_base64: MOCK_AUDIO_BASE64,
   };
 
-  const secret = "f8fe36033866cd8b2630e77a3322784d";
   const url = "http://localhost:3000/api/telephony/gsm-callback";
 
   console.log(`Sending mock payload to ${url}...`);

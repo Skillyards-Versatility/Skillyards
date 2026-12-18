@@ -2,7 +2,7 @@ import { db } from "@repo/db";
 import { batches, students, crmAuditEvents } from "@repo/db/schema";
 import { eq } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -104,4 +104,4 @@ async function postTransferStudentHandler(req, { ctx }) {
   }
 }
 
-export const POST = createProtectedRoute(postTransferStudentHandler, { policy: canAccessCrm });
+export const POST = createProtectedRoute(postTransferStudentHandler, { policy: crmReleaseHold });

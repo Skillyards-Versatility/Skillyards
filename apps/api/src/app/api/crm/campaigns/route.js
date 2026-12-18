@@ -2,7 +2,7 @@ import { db } from "@repo/db";
 import { crmAuditEvents, leads } from "@repo/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 
 export const INITIAL_CAMPAIGNS = [
@@ -318,6 +318,6 @@ async function postCampaignHandler(req, { ctx }) {
   }
 }
 
-export const GET = createProtectedRoute(canAccessCrm, getCampaignsHandler);
-export const POST = createProtectedRoute(canAccessCrm, postCampaignHandler);
+export const GET = createProtectedRoute(crmReleaseHold, getCampaignsHandler);
+export const POST = createProtectedRoute(crmReleaseHold, postCampaignHandler);
 export { runtimeCampaigns };

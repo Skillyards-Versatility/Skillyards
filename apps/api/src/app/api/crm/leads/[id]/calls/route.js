@@ -1,5 +1,5 @@
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { canUseCrm } from "@/modules/crm/crm.permissions";
 import { logLeadCallService } from "@/modules/crm/crm.lead.service";
 import { success, error } from "@/utils/response";
 
@@ -11,30 +11,15 @@ async function postCallHandler(req, { ctx, params }) {
     const body = await req.json();
 
     if (!UUID_REGEX.test(id)) {
-      return Response.json(
-        success(
-          {
-            call: {
-              id: `call-${Date.now()}`,
-              leadPhone: body.leadPhone || "+91 98765 43210",
-              duration: body.duration || 60,
-              outcome: body.outcome || "reached",
-              notes: body.notes || "",
-              createdAt: new Date().toISOString(),
-            },
-            updatedStatus: body.outcome === "callback_requested" ? "follow_up" : "contacted",
-          },
-          "Call logged successfully"
-        ),
-        { status: 201 }
-      );
+      return Response.json(error("Invalid lead ID"), { status: 400 });
     }
 
     const result = await logLeadCallService(
       id,
       body,
       ctx.session?.userId,
-      ctx.requestId
+      ctx.requestId,
+      ctx.session.scopedToUser ? ctx.session.userId : undefined
     );
     return Response.json(success(result, "Call logged successfully"), {
       status: 201,
@@ -47,5 +32,5 @@ async function postCallHandler(req, { ctx, params }) {
 }
 
 export const POST = createProtectedRoute(postCallHandler, {
-  policy: canAccessCrm,
+  policy: canUseCrm,
 });

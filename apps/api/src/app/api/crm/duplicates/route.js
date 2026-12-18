@@ -7,7 +7,7 @@ async function getDuplicateReviewsHandler(req) {
   try {
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status") || "pending";
-    const reviews = await getDuplicateReviewsService({ status });
+    const reviews = await getDuplicateReviewsService({ status: status === "all" ? null : status });
     return Response.json(
       success(reviews, "Duplicate reviews retrieved successfully")
     );

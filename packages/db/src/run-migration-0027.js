@@ -61,7 +61,10 @@ async function run() {
     );
   `;
 
-  // In case table already existed, ensure all new columns exist
+  // Legacy columns are also needed on fresh installs before the name backfill.
+  await sql`ALTER TABLE "leads" ADD COLUMN IF NOT EXISTS "name" text;`;
+  await sql`ALTER TABLE "leads" ADD COLUMN IF NOT EXISTS "phone" text;`;
+  await sql`ALTER TABLE "leads" ADD COLUMN IF NOT EXISTS "email" text;`;
   await sql`ALTER TABLE "leads" ADD COLUMN IF NOT EXISTS "full_name" text;`;
   await sql`ALTER TABLE "leads" ADD COLUMN IF NOT EXISTS "normalized_phone" text;`;
   await sql`ALTER TABLE "leads" ADD COLUMN IF NOT EXISTS "normalized_email" text;`;

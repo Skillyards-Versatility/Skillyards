@@ -1,5 +1,5 @@
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { amendEodReportService } from "@/modules/crm/crm.eod.service";
 import { success, error } from "@/utils/response";
 
@@ -28,5 +28,5 @@ async function postAmendHandler(req, { ctx, params }) {
 }
 
 export const POST = createProtectedRoute(postAmendHandler, {
-  policy: canAccessCrm,
+  policy: crmReleaseHold,
 });

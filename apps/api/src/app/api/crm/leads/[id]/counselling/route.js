@@ -12,21 +12,7 @@ async function postLeadCounsellingHandler(req, { ctx, params }) {
     const body = await req.json();
 
     if (!UUID_REGEX.test(leadId)) {
-      const mockSession = {
-        id: `cs-${Date.now()}`,
-        leadId,
-        studentName: body.studentName || "Candidate",
-        phone: body.phone || "+91 98765 43210",
-        sessionDate: body.sessionDate || new Date().toISOString().split("T")[0],
-        source: body.source || "phone",
-        outcome: body.outcome || "session_booked",
-        notes: body.notes || "Scheduled counselling session",
-        createdAt: new Date().toISOString(),
-      };
-      return Response.json(
-        success(mockSession, "Counselling session booked for lead successfully"),
-        { status: 201 }
-      );
+      return Response.json(error("Invalid lead ID"), { status: 400 });
     }
 
     const lead = await findLeadById(leadId);

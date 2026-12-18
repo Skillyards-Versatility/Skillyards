@@ -1,3 +1,5 @@
+import { db, leadDuplicateReviews, enquiries, leads } from "@repo/db";
+import { eq, sql } from "drizzle-orm";
 import crypto from "crypto";
 import { normalizePhone, normalizeEmail } from "@/utils/normalization";
 import {
@@ -5,20 +7,35 @@ import {
   insertEnquiryWithCrmFields,
   insertDuplicateReview,
   findDuplicateReviews,
-  findDuplicateReviewById,
-  updateDuplicateReview,
-  insertMergeHistory,
   findIdempotencyRecord,
   saveIdempotencyRecord,
 } from "./crm.intake.repository";
-import { insertLead, updateLead, recordAuditEvent, findLeadById } from "./crm.lead.repository";
+import { insertLead, updateLead, recordAuditEvent } from "./crm.lead.repository";
 import { autoAssignLeadService } from "./crm.assignment.service";
 
 /**
  * Ingest enquiry from website or API with contact normalization & deduplication
  */
 export async function ingestEnquiryService(enquiryData, options = {}) {
-  const { idempotencyKey, channel = "website" } = options;
+  const result = await db.transaction(async tx => {
+    // Serialize only matching contacts and retries. Keep lock order stable.
+    const keys = [normalizePhone(enquiryData.phone), normalizeEmail(enquiryData.email), options.idempotencyKey];
+    for (const key of keys.filter(Boolean).sort()) {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+    }
+    return saveEnquiry(tx, enquiryData, options);
+  });
+  if (result.isNewLead && !result.replayed) {
+    try {
+      result.assignment = await autoAssignLeadService(result.leadId);
+    } catch {
+      console.warn("Enquiry saved. Check assignment queue.", result.leadId);
+    }
+  }
+  return result;
+}
+
+async function saveEnquiry(tx, enquiryData, { idempotencyKey, channel = "website" }) {
 
   // 1. Check Idempotency Key if provided
   let requestHash = null;
@@ -27,6 +44,7 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
       .createHash("sha256")
       .update(
         JSON.stringify({
+          firstName: enquiryData.firstName, lastName: enquiryData.lastName, channel,
           email: enquiryData.email,
           phone: enquiryData.phone,
           message: enquiryData.message,
@@ -34,10 +52,10 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
       )
       .digest("hex");
 
-    const existingIdemp = await findIdempotencyRecord("intake", idempotencyKey);
+    const existingIdemp = await findIdempotencyRecord("intake", idempotencyKey, tx);
     if (existingIdemp) {
       if (existingIdemp.requestHash === requestHash) {
-        return existingIdemp.responseSnapshot;
+        return { ...existingIdemp.responseSnapshot, replayed: true };
       }
       throw new Error("Idempotency key reused with different request payload");
     }
@@ -52,7 +70,7 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
   const candidates = await findCandidateLeadsByContact({
     normalizedPhone,
     normalizedEmail,
-  });
+  }, tx);
 
   const phoneMatches = normalizedPhone
     ? candidates.filter((c) => c.normalizedPhone === normalizedPhone)
@@ -81,10 +99,10 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
       normalizedEmail,
       processingStatus: "associated",
       processedAt: new Date(),
-    });
+    }, tx);
 
     // Touch lead updatedAt
-    await updateLead(exactMatch.id, {});
+    await updateLead(exactMatch.id, {}, tx);
 
     await recordAuditEvent({
       action: "ENQUIRY_AUTO_ASSOCIATED",
@@ -95,7 +113,7 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
         enquiryId: createdEnquiry.id,
         channel,
       },
-    });
+    }, tx);
 
     result = {
       enquiry: createdEnquiry,
@@ -110,7 +128,7 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
       normalizedPhone,
       normalizedEmail,
       status: "new",
-    });
+    }, tx);
 
     const createdEnquiry = await insertEnquiryWithCrmFields({
       ...enquiryData,
@@ -119,7 +137,7 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
       normalizedEmail,
       processingStatus: "associated",
       processedAt: new Date(),
-    });
+    }, tx);
 
     await recordAuditEvent({
       action: "LEAD_CREATED",
@@ -130,22 +148,13 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
         lead: newLead,
         enquiryId: createdEnquiry.id,
       },
-    });
-
-    // Auto-assign new lead using capacity-aware round-robin engine
-    let assignmentResult = null;
-    try {
-      assignmentResult = await autoAssignLeadService(newLead.id);
-    } catch (assignErr) {
-      console.error("Auto assignment error:", assignErr);
-    }
+    }, tx);
 
     result = {
       enquiry: createdEnquiry,
       leadId: newLead.id,
       isNewLead: true,
       duplicateStatus: "none",
-      assignment: assignmentResult,
     };
   } else if (
     phoneMatches.length > 0 &&
@@ -160,7 +169,7 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
       normalizedEmail,
       processingStatus: "needs_review",
       processedAt: new Date(),
-    });
+    }, tx);
 
     const review = await insertDuplicateReview({
       enquiryId: createdEnquiry.id,
@@ -176,7 +185,7 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
         submittedEmail: normalizedEmail,
       },
       status: "pending",
-    });
+    }, tx);
 
     await recordAuditEvent({
       action: "DUPLICATE_COLLISION_FLAGGED",
@@ -187,7 +196,7 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
         reviewId: review.id,
         enquiryId: createdEnquiry.id,
       },
-    });
+    }, tx);
 
     result = {
       enquiry: createdEnquiry,
@@ -202,12 +211,12 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
 
     const createdEnquiry = await insertEnquiryWithCrmFields({
       ...enquiryData,
-      leadId: candidate.id,
+      leadId: null,
       normalizedPhone,
       normalizedEmail,
       processingStatus: "needs_review",
       processedAt: new Date(),
-    });
+    }, tx);
 
     const matchedField = phoneMatches.length > 0 ? "phone" : "email";
 
@@ -226,7 +235,7 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
         submittedEmail: normalizedEmail,
       },
       status: "pending",
-    });
+    }, tx);
 
     await recordAuditEvent({
       action: "DUPLICATE_CANDIDATE_FLAGGED",
@@ -237,11 +246,11 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
         reviewId: review.id,
         enquiryId: createdEnquiry.id,
       },
-    });
+    }, tx);
 
     result = {
       enquiry: createdEnquiry,
-      leadId: candidate.id,
+      leadId: null,
       isNewLead: false,
       duplicateStatus: "needs_review",
       reviewId: review.id,
@@ -258,7 +267,7 @@ export async function ingestEnquiryService(enquiryData, options = {}) {
       resourceId: result.enquiry?.id,
       responseStatus: 201,
       responseSnapshot: result,
-    });
+    }, tx);
   }
 
   return result;
@@ -275,90 +284,59 @@ export async function getDuplicateReviewsService({ status = "pending" } = {}) {
  * Resolve duplicate review case
  */
 export async function resolveDuplicateReviewService(reviewId, resolution, actorUserId) {
-  const review = await findDuplicateReviewById(reviewId);
-  if (!review) {
-    throw new Error("Duplicate review case not found");
-  }
-
   const { decision, reason = "Manual review decision" } = resolution;
-  // decision: 'confirm_same' | 'confirm_separate' | 'merge_leads'
-
-  if (decision === "confirm_same") {
-    // Confirmed to be the same prospect
-    await updateDuplicateReview(reviewId, {
-      status: "resolved_existing_lead",
-      resolvedByUserId: actorUserId,
-      resolutionReason: reason,
-      resolvedAt: new Date(),
-    });
-
-    await recordAuditEvent({
-      actorUserId,
-      action: "DUPLICATE_CONFIRMED_SAME",
-      entityType: "lead",
-      entityId: review.candidateLeadId,
-      reason,
-      afterSnapshot: { reviewId },
-    });
-
-    return { success: true, status: "resolved_existing_lead" };
-  } else if (decision === "confirm_separate") {
-    // Confirmed to be a completely different person
-    // Create new lead if the enquiry was unlinked or needs to be detached
-    await updateDuplicateReview(reviewId, {
-      status: "resolved_new_lead",
-      resolvedByUserId: actorUserId,
-      resolutionReason: reason,
-      resolvedAt: new Date(),
-    });
-
-    await recordAuditEvent({
-      actorUserId,
-      action: "DUPLICATE_CONFIRMED_SEPARATE",
-      entityType: "lead",
-      entityId: review.candidateLeadId,
-      reason,
-      afterSnapshot: { reviewId },
-    });
-
-    return { success: true, status: "resolved_new_lead" };
-  } else if (decision === "merge_leads") {
-    const { sourceLeadId, survivingLeadId } = resolution;
-    if (!sourceLeadId || !survivingLeadId) {
-      throw new Error("Both sourceLeadId and survivingLeadId are required for merge");
-    }
-
-    const sourceLead = await findLeadById(sourceLeadId);
-    if (!sourceLead) {
-      throw new Error("Source lead not found");
-    }
-
-    await insertMergeHistory({
-      sourceLeadId,
-      survivingLeadId,
-      mergedByUserId: actorUserId,
-      reason,
-      sourceSnapshot: sourceLead,
-    });
-
-    await updateDuplicateReview(reviewId, {
-      status: "resolved_existing_lead",
-      resolvedByUserId: actorUserId,
-      resolutionReason: `Merged into lead ${survivingLeadId}: ${reason}`,
-      resolvedAt: new Date(),
-    });
-
-    await recordAuditEvent({
-      actorUserId,
-      action: "LEAD_MERGED",
-      entityType: "lead",
-      entityId: survivingLeadId,
-      reason,
-      afterSnapshot: { sourceLeadId, survivingLeadId },
-    });
-
-    return { success: true, status: "merged" };
-  } else {
-    throw new Error(`Unsupported resolution decision: ${decision}`);
+  if (!["confirm_same", "confirm_separate"].includes(decision)) {
+    throw new Error("Choose an existing lead or create a separate lead");
   }
+  return db.transaction(async tx => {
+    const [review] = await tx.select().from(leadDuplicateReviews)
+      .where(eq(leadDuplicateReviews.id, reviewId)).for("update");
+    if (!review || !["pending", "in_review"].includes(review.status)) {
+      throw new Error("Review missing or already resolved");
+    }
+    const [submission] = await tx.select().from(enquiries)
+      .where(eq(enquiries.id, review.enquiryId)).for("update");
+    if (!submission || submission.processingStatus !== "needs_review") {
+      throw new Error("Submission is no longer pending review");
+    }
+
+    const same = decision === "confirm_same";
+    let leadId;
+    if (same) {
+      const evidence = review.matchingEvidence;
+      if (evidence.conflictType === "phone_email_split" && !resolution.leadId) {
+        throw new Error("Select the matching lead for this split contact");
+      }
+      leadId = resolution.leadId || review.candidateLeadId;
+      if (![review.candidateLeadId, evidence.emailMatchLeadId].includes(leadId)) {
+        throw new Error("Invalid lead selection");
+      }
+      const [candidate] = await tx.select().from(leads).where(eq(leads.id, leadId)).for("update");
+      if (!candidate || candidate.mergedIntoLeadId ||
+          !((submission.normalizedEmail && candidate.normalizedEmail === submission.normalizedEmail) ||
+            (submission.normalizedPhone && candidate.normalizedPhone === submission.normalizedPhone))) {
+        throw new Error("Lead no longer matches");
+      }
+    } else {
+      const created = await insertLead({
+        fullName: [submission.firstName, submission.lastName].filter(Boolean).join(" "),
+        normalizedPhone: submission.normalizedPhone, normalizedEmail: submission.normalizedEmail,
+      }, tx);
+      leadId = created.id;
+    }
+    const status = same ? "resolved_existing_lead" : "resolved_new_lead";
+    const now = new Date();
+    await tx.update(enquiries).set({ leadId, processingStatus: "associated", processedAt: now })
+      .where(eq(enquiries.id, submission.id));
+    await tx.update(leadDuplicateReviews).set({
+      status, resolvedByUserId: actorUserId, resolutionReason: reason,
+      resolvedAt: now, updatedAt: now, version: review.version + 1,
+    }).where(eq(leadDuplicateReviews.id, reviewId));
+    await recordAuditEvent({
+      actorUserId, action: same ? "DUPLICATE_CONFIRMED_SAME" : "DUPLICATE_CONFIRMED_SEPARATE",
+      entityType: "lead", entityId: leadId, reason,
+      afterSnapshot: { reviewId, enquiryId: submission.id, leadId },
+    }, tx);
+    return { success: true, status, leadId };
+  });
 }

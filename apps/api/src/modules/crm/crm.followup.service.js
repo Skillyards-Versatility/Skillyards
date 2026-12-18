@@ -1,7 +1,8 @@
+import { db } from "@repo/db";
+import { getIstDate } from "@/lib/ist";
 import {
   findFollowUpTasks,
-  findFollowUpById,
-  updateFollowUpAnalysis,
+  updateCallback,
 } from "./crm.followup.repository";
 import { recordAuditEvent } from "./crm.lead.repository";
 
@@ -11,12 +12,8 @@ import { recordAuditEvent } from "./crm.lead.repository";
 export async function getFollowUpsService({ userId = null, filter = "all" } = {}) {
   const tasks = await findFollowUpTasks({ userId });
 
-  const now = new Date();
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-
-  const endOfToday = new Date();
-  endOfToday.setHours(23, 59, 59, 999);
+  const startOfToday = new Date(`${getIstDate()}T00:00:00+05:30`);
+  const endOfToday = new Date(startOfToday.getTime() + 86400000 - 1);
 
   const overdue = [];
   const dueToday = [];
@@ -80,86 +77,23 @@ export async function getFollowUpsService({ userId = null, filter = "all" } = {}
   };
 }
 
-/**
- * Mark a follow-up task completed
- */
-export async function completeFollowUpService(
-  followUpId,
-  { completionNotes = "Follow-up contact completed" },
-  actorUserId
-) {
-  const existing = await findFollowUpById(followUpId);
-  if (!existing) {
-    throw new Error("Follow-up task not found");
-  }
-
-  const updated = await updateFollowUpAnalysis(followUpId, {
-    status: "completed",
-    completedAt: new Date().toISOString(),
-    completionNotes,
-  });
-
-  if (existing.leadId) {
+export async function changeCallback(id, body, session) {
+  const complete = body.action === "complete";
+  const { newCallbackAt, completionNotes = "", reason = "" } = body;
+  if (!complete && (body.action !== "reschedule" || !/(Z|[+-]\d{2}:\d{2})$/.test(newCallbackAt)
+    || !Number.isFinite(Date.parse(newCallbackAt)))) throw new Error("Invalid callback change");
+  const now = new Date().toISOString();
+  const changes = complete ? { status: "completed", completedAt: now, completionNotes }
+    : { status: "pending", callbackAt: new Date(newCallbackAt).toISOString(),
+        rescheduledAt: now, rescheduleReason: reason };
+  return db.transaction(async tx => {
+    const updated = await updateCallback(tx, id, changes, session.scopedToUser ? session.userId : null);
     await recordAuditEvent({
-      actorUserId,
-      action: "FOLLOW_UP_COMPLETED",
-      entityType: "lead",
-      entityId: existing.leadId,
-      reason: completionNotes,
-      afterSnapshot: {
-        followUpId,
-        completedAt: new Date().toISOString(),
-        completionNotes,
-      },
-    });
-  }
-
-  return updated;
-}
-
-/**
- * Reschedule a follow-up task
- */
-export async function rescheduleFollowUpService(
-  followUpId,
-  { newCallbackAt, reason = "Rescheduled by representative" },
-  actorUserId
-) {
-  if (!newCallbackAt) {
-    throw new Error("New callback date and time is required");
-  }
-
-  const existing = await findFollowUpById(followUpId);
-  if (!existing) {
-    throw new Error("Follow-up task not found");
-  }
-
-  const parsedDate = new Date(newCallbackAt);
-  if (isNaN(parsedDate.getTime())) {
-    throw new Error("Invalid callback schedule date");
-  }
-
-  const updated = await updateFollowUpAnalysis(followUpId, {
-    callbackAt: parsedDate.toISOString(),
-    status: "pending",
-    rescheduleReason: reason,
-    rescheduledAt: new Date().toISOString(),
+      actorUserId: session.userId,
+      action: complete ? "FOLLOW_UP_COMPLETED" : "FOLLOW_UP_RESCHEDULED",
+      entityType: updated.leadId ? "lead" : "follow_up", entityId: updated.leadId || id,
+      reason: complete ? completionNotes : reason, afterSnapshot: { followUpId: id, ...changes },
+    }, tx);
+    return updated;
   });
-
-  if (existing.leadId) {
-    await recordAuditEvent({
-      actorUserId,
-      action: "FOLLOW_UP_RESCHEDULED",
-      entityType: "lead",
-      entityId: existing.leadId,
-      reason,
-      afterSnapshot: {
-        followUpId,
-        newCallbackAt: parsedDate.toISOString(),
-        rescheduleReason: reason,
-      },
-    });
-  }
-
-  return updated;
 }

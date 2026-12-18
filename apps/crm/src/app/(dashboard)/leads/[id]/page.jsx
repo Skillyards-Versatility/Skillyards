@@ -35,12 +35,6 @@ import {
 import { crmApi } from "@/lib/api";
 import { getStatusBadgeClass, formatStatusLabel } from "@/lib/status";
 import { useAuth } from "@/context/AuthContext";
-import { MultiChannelOutreachModal } from "@/components/leads/MultiChannelOutreachModal";
-import { EnrollStudentModal } from "@/components/admissions/EnrollStudentModal";
-import { StudentFeeReceiptModal } from "@/components/admissions/StudentFeeReceiptModal";
-import { CallRecordingAudioPlayer } from "@/components/leads/CallRecordingAudioPlayer";
-import { calculateLeadPropensityScore, generateAiCallSummary } from "@/lib/leadIntelligence";
-
 const STATUSES = [
   { value: "new", label: "New" },
   { value: "contacted", label: "Contacted" },
@@ -67,14 +61,9 @@ export default function LeadDetailPage() {
   const params = useParams();
   const id = params?.id;
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, permissions } = useAuth();
 
   const [lead, setLead] = useState(null);
-  const propensity = React.useMemo(() => calculateLeadPropensityScore(lead), [lead]);
-  const [isOutreachModalOpen, setIsOutreachModalOpen] = useState(false);
-  const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
-  const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
-  const [activeEnrollment, setActiveEnrollment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -110,79 +99,6 @@ export default function LeadDetailPage() {
   });
   const [bookingCounselling, setBookingCounselling] = useState(false);
 
-  const FALLBACK_STAFF = [
-    { id: "user-1", name: "Priya Patel", role: "Senior Counsellor" },
-    { id: "user-2", name: "Vikram Malhotra", role: "Sales Rep" },
-    { id: "user-3", name: "Amit Kumar", role: "Admissions Lead" },
-  ];
-
-  const getFallbackLead = (leadId) => ({
-    id: leadId || "lead-101",
-    fullName: "Aarav Sharma",
-    normalizedPhone: "+91 98765 43210",
-    normalizedEmail: "aarav.sharma@example.com",
-    status: "counselling_scheduled",
-    assignedToUserName: "Priya Patel",
-    assignedToUserId: "user-1",
-    assignedTeamName: "Admissions Team Alpha",
-    version: 1,
-    createdAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-    updatedAt: new Date().toISOString(),
-    timeline: [
-      {
-        id: "tl-1",
-        type: "counselling",
-        title: "Counselling Appointment Booked",
-        actorName: "Priya Patel",
-        timestamp: new Date(Date.now() - 3600000 * 2).toISOString(),
-        outcome: "session_booked",
-        sessionDate: new Date().toISOString().split("T")[0],
-        courseInterest: "Full Stack Web Development",
-        notes: "Interested in the 6-month placement guarantee cohort.",
-      },
-      {
-        id: "tl-2",
-        type: "call",
-        title: "Outbound Call (Connected)",
-        actorName: "Priya Patel",
-        timestamp: new Date(Date.now() - 3600000 * 24).toISOString(),
-        duration: 215,
-        notes: "Discussed syllabus, timing, and fee structure. Scheduled weekend counseling.",
-      },
-      {
-        id: "tl-3",
-        type: "enquiry",
-        title: "Website Form Enquiry",
-        actorName: "System",
-        timestamp: new Date(Date.now() - 3600000 * 48).toISOString(),
-        message: "Hi, I graduated in 2024 and want to switch to React & Node.js development.",
-      },
-    ],
-    counsellingSessions: [
-      {
-        id: "cs-101",
-        studentName: "Aarav Sharma",
-        sessionDate: new Date().toISOString().split("T")[0],
-        counselorName: "Priya Patel",
-        source: "phone",
-        courseInterest: "Full Stack Web Development",
-        outcome: "session_booked",
-        notes: "Candidate requested demo session on Saturday.",
-      },
-    ],
-    enquiries: [
-      {
-        id: "enq-101",
-        firstName: "Aarav",
-        lastName: "Sharma",
-        email: "aarav.sharma@example.com",
-        phone: "+91 98765 43210",
-        createdAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-        message: "Hi, I graduated in 2024 and want to switch to React & Node.js development.",
-      },
-    ],
-  });
-
   const handleScheduleCounselling = async (e) => {
     e.preventDefault();
     if (!counsellingForm.sessionDate) {
@@ -199,35 +115,6 @@ export default function LeadDetailPage() {
       });
       setIsCounsellingModalOpen(false);
       await fetchLeadDetails();
-    } catch (err) {
-      const newSession = {
-        id: `cs-${Date.now()}`,
-        studentName: lead.fullName,
-        sessionDate: counsellingForm.sessionDate,
-        counselorName: staff.find((s) => s.id === counsellingForm.counselorId)?.name || "Priya Patel",
-        source: counsellingForm.source || "phone",
-        courseInterest: counsellingForm.courseInterest,
-        outcome: counsellingForm.outcome || "session_booked",
-        notes: counsellingForm.notes || "Booked session",
-      };
-      const newTimelineItem = {
-        id: `tl-${Date.now()}`,
-        type: "counselling",
-        title: "Counselling Session Scheduled",
-        actorName: "You",
-        timestamp: new Date().toISOString(),
-        outcome: counsellingForm.outcome || "session_booked",
-        sessionDate: counsellingForm.sessionDate,
-        courseInterest: counsellingForm.courseInterest,
-        notes: counsellingForm.notes,
-      };
-      setLead((prev) => ({
-        ...prev,
-        counsellingSessions: [newSession, ...(prev?.counsellingSessions || [])],
-        timeline: [newTimelineItem, ...(prev?.timeline || [])],
-      }));
-      setIsCounsellingModalOpen(false);
-    } finally {
       setCounsellingForm({
         sessionDate: new Date().toISOString().split("T")[0],
         counselorId: "",
@@ -236,109 +123,33 @@ export default function LeadDetailPage() {
         outcome: "session_booked",
         notes: "",
       });
+    } catch (err) {
+      alert(err.message);
+    } finally {
       setBookingCounselling(false);
     }
   };
 
-  const handleOutreachSent = async ({ channel, templateTitle, messageSnippet }) => {
-    const channelLabel =
-      channel === "whatsapp" ? "WhatsApp" : channel === "email" ? "Email" : "SMS";
-    const newEvent = {
-      id: `tl-outreach-${Date.now()}`,
-      type: `outreach_${channel}`,
-      title: `${channelLabel} Outreach: ${templateTitle}`,
-      actorName: user?.name || "You",
-      timestamp: new Date().toISOString(),
-      notes: messageSnippet,
-    };
-    setLead((prev) => ({
-      ...prev,
-      timeline: [newEvent, ...(prev?.timeline || [])],
-    }));
-
-    // Send to Backend API
-    try {
-      await crmApi.logOutreach(id, {
-        channel,
-        templateTitle,
-        messageSnippet,
-      });
-    } catch (apiErr) {
-      console.warn("Backend log outreach API offline, kept in local timeline:", apiErr.message);
-    }
-
-    try {
-      const leadKey = `skillyards_lead_call_history_${id}`;
-      const existing = JSON.parse(localStorage.getItem(leadKey) || "[]");
-      existing.unshift(newEvent);
-      localStorage.setItem(leadKey, JSON.stringify(existing));
-    } catch (e) {
-      console.warn("Failed to persist outreach to localStorage:", e);
-    }
-  };
-
   const fetchLeadDetails = async () => {
-    if (!id) return;
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
-      setError(null);
-      let data;
-      try {
-        data = await crmApi.getLead(id);
-      } catch (err) {
-        console.warn("Could not load lead from backend, activating demo lead:", err.message);
-        data = getFallbackLead(id);
-      }
-
-      // Merge locally persisted calls and outreach activities
-      try {
-        const leadKey = `skillyards_lead_call_history_${id}`;
-        const localHistory = JSON.parse(localStorage.getItem(leadKey) || "[]");
-        if (localHistory.length > 0) {
-          const existingIds = new Set((data.timeline || []).map((t) => t.id));
-          const mappedLocal = localHistory
-            .filter((h) => !existingIds.has(h.id))
-            .map((h) => ({
-              id: h.id || `tl-${Date.now()}-${Math.random()}`,
-              type: h.type || (h.channel ? `outreach_${h.channel}` : "call"),
-              title: h.title || (h.outcome ? `Phone Call (${h.outcome})` : "Outreach Sent"),
-              actorName: h.actorName || user?.name || "You",
-              timestamp: h.timestamp || h.startTime || new Date().toISOString(),
-              duration: h.duration,
-              notes: h.notes || h.note,
-              callbackAt: h.callbackAt,
-            }));
-          data = {
-            ...data,
-            timeline: [...mappedLocal, ...(data.timeline || [])],
-          };
-        }
-      } catch (e) {
-        console.warn("Could not parse local history:", e);
-      }
-
+      const data = await crmApi.getLead(id);
+      if (data?.id !== id) throw new Error("Invalid lead response");
       setLead(data);
     } catch (err) {
-      console.error(err);
+      setLead(null);
+      setError(err.status === 404 ? "Lead not found." : err.status === 403
+        ? "Access denied." : "Unable to load lead. Please retry.");
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchStaff = async () => {
-    try {
-      const data = await crmApi.getStaff();
-      setStaff(data && data.length > 0 ? data : FALLBACK_STAFF);
-    } catch (err) {
-      console.warn("Could not load staff list, using fallback staff:", err.message);
-      setStaff(FALLBACK_STAFF);
-    }
-  };
-
   useEffect(() => {
     fetchLeadDetails();
-    fetchStaff();
-  }, [id]);
+    if (permissions.isManager) crmApi.getStaff().then(setStaff).catch(() => setStaff([]));
+  }, [id, permissions.isManager]);
 
   const handleCopyContact = () => {
     if (!lead) return;
@@ -358,21 +169,7 @@ export default function LeadDetailPage() {
       });
       await fetchLeadDetails();
     } catch (err) {
-      setLead((prev) => ({
-        ...prev,
-        status: newStatus,
-        timeline: [
-          {
-            id: `status-${Date.now()}`,
-            type: "status_change",
-            title: `Status Changed to ${formatStatusLabel(newStatus)}`,
-            actorName: "You",
-            timestamp: new Date().toISOString(),
-            reason: `Manually updated to ${newStatus}`,
-          },
-          ...(prev?.timeline || []),
-        ],
-      }));
+      alert(err.message || "Change could not be saved.");
     } finally {
       setUpdatingStatus(false);
     }
@@ -388,12 +185,7 @@ export default function LeadDetailPage() {
       });
       await fetchLeadDetails();
     } catch (err) {
-      const assignedStaff = staff.find((s) => s.id === userId);
-      setLead((prev) => ({
-        ...prev,
-        assignedToUserId: userId,
-        assignedToUserName: assignedStaff ? assignedStaff.name : "Unassigned",
-      }));
+      alert(err.message || "Change could not be saved.");
     } finally {
       setUpdatingAssignment(false);
     }
@@ -406,9 +198,9 @@ export default function LeadDetailPage() {
       setLoggingCall(true);
       await crmApi.logCall(lead.id, {
         outcome: callOutcome,
-        duration: parseInt(callDuration, 10) || 60,
+        duration: Number(callDuration),
         notes: callNotes,
-        callbackAt: callOutcome === "callback_requested" ? callbackAt : null,
+        callbackAt: callOutcome === "callback_requested" ? new Date(callbackAt).toISOString() : null,
       });
 
       setCallNotes("");
@@ -417,29 +209,13 @@ export default function LeadDetailPage() {
 
       await fetchLeadDetails();
     } catch (err) {
-      const newTimelineItem = {
-        id: `call-${Date.now()}`,
-        type: "call",
-        title: `Outbound Call (${callOutcome})`,
-        actorName: "You",
-        timestamp: new Date().toISOString(),
-        duration: parseInt(callDuration, 10) || 60,
-        callbackAt: callOutcome === "callback_requested" ? callbackAt : undefined,
-        notes: callNotes,
-      };
-      setLead((prev) => ({
-        ...prev,
-        timeline: [newTimelineItem, ...(prev?.timeline || [])],
-      }));
-      setCallNotes("");
-      setCallbackAt("");
-      setCallOutcome("reached");
+      alert(err.message || "Change could not be saved.");
     } finally {
       setLoggingCall(false);
     }
   };
 
-  if (loading && !lead) {
+  if (loading) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-platinum-400">
         <Loader2 className="w-8 h-8 animate-spin text-dark-teal-400" />
@@ -448,7 +224,7 @@ export default function LeadDetailPage() {
     );
   }
 
-  if (error || !lead) {
+  if (error || lead?.id !== id) {
     return (
       <div className="glass-panel p-8 rounded-xl max-w-xl mx-auto text-center space-y-4 my-12">
         <AlertCircle className="w-10 h-10 text-dark-wine-400 mx-auto" />
@@ -486,14 +262,6 @@ export default function LeadDetailPage() {
                 <span className={getStatusBadgeClass(lead.status)}>
                   {formatStatusLabel(lead.status)}
                 </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border shadow-xs cursor-default ${propensity.color}`}
-                  title={`AI Conversion Propensity: ${propensity.score}/100\n• ${propensity.reasons.join("\n• ")}\nRecommended Action: ${propensity.recommendedAction}`}
-                >
-                  <span>{propensity.emoji}</span>
-                  <span>{propensity.score}/100</span>
-                  <span className="hidden sm:inline font-medium opacity-90">• {propensity.label}</span>
-                </span>
               </div>
               <p className="crm-page-subtitle text-xs mt-0.5">
                 Lead ID: <span className="font-mono text-[#5A6E71] font-semibold">{lead.id}</span> • Registered{" "}
@@ -506,41 +274,12 @@ export default function LeadDetailPage() {
         {/* Header Quick Actions */}
         <div className="flex items-center gap-2 flex-wrap">
           <button
-            type="button"
-            onClick={() => setIsEnrollModalOpen(true)}
-            className="crm-btn-primary !bg-[#2E7559] hover:!bg-[#235d46] shadow-xs cursor-pointer flex items-center gap-1.5"
-            title="Enroll candidate into an academic cohort and generate fee receipt"
-          >
-            <Award className="w-3.5 h-3.5 text-white" />
-            <span>Enroll Student</span>
-          </button>
-
-          <button
-            onClick={() => setIsCounsellingModalOpen(true)}
+            disabled={!permissions.isManager || lead.counsellingLinked === false} onClick={() => setIsCounsellingModalOpen(true)}
             className="crm-btn-primary shadow-xs"
           >
             <GraduationCap className="w-3.5 h-3.5" />
             <span>Book Counselling</span>
           </button>
-
-          <button
-            type="button"
-            onClick={() => setIsOutreachModalOpen(true)}
-            className="crm-btn-secondary !bg-[#25D366]/10 !text-[#128C7E] !border-[#25D366]/30 hover:!bg-[#25D366]/20 shadow-xs cursor-pointer flex items-center gap-1.5"
-            title="Send WhatsApp, Email, or SMS outreach"
-          >
-            <MessageSquare className="w-3.5 h-3.5 text-[#25D366]" />
-            <span>Quick Outreach</span>
-          </button>
-
-          <Link
-            href="/inbox"
-            className="crm-btn-secondary !bg-white hover:!bg-[#FAF6EE] text-[#1C2527] shadow-xs cursor-pointer flex items-center gap-1.5"
-            title="Open full 2-way conversation in Omnichannel Inbox"
-          >
-            <MessageSquare className="w-3.5 h-3.5 text-[#D97706]" />
-            <span>Chat in Inbox</span>
-          </Link>
 
           <button
             onClick={handleCopyContact}
@@ -571,6 +310,13 @@ export default function LeadDetailPage() {
         </div>
       </div>
 
+      {(lead.callsLinked === false || lead.counsellingLinked === false) && (
+        <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+          {lead.callsLinked === false && <p>Call history and logging are unavailable until the CRM database update.</p>}
+          {lead.counsellingLinked === false && <p>Counselling history and booking are unavailable until the CRM database update.</p>}
+        </div>
+      )}
+
       {/* Main 2-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column (2 Cols): Action Center & Timeline */}
@@ -592,7 +338,7 @@ export default function LeadDetailPage() {
               </span>
             </div>
 
-            <form onSubmit={handleLogCall} className="space-y-4">
+            <form onSubmit={handleLogCall}><fieldset disabled={!lead.normalizedPhone || lead.callsLinked === false} className="space-y-4">
               {/* Outcome Selector */}
               <div>
                 <label className="crm-label font-bold text-[#1C2527]">Call Outcome</label>
@@ -624,7 +370,7 @@ export default function LeadDetailPage() {
                     <input
                       type="number"
                       min="0"
-                      step="10"
+                      step="1" required
                       value={callDuration}
                       onChange={(e) => setCallDuration(e.target.value)}
                       className="crm-input font-mono"
@@ -667,18 +413,6 @@ export default function LeadDetailPage() {
                   <label className="crm-label !mb-0 font-bold text-[#1C2527]">
                     Discussion Notes & Remarks
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const summary = generateAiCallSummary(callNotes, lead, callOutcome);
-                      setCallNotes(summary);
-                    }}
-                    className="text-[11px] font-bold text-[#D97706] hover:text-[#B45309] flex items-center gap-1 transition-colors cursor-pointer px-2 py-0.5 rounded-lg bg-[#D97706]/10 hover:bg-[#D97706]/15 border border-[#D97706]/25"
-                    title="Auto-format rough remarks into structured executive bullet points"
-                  >
-                    <Sparkles className="w-3 h-3 text-[#D97706]" />
-                    <span>✨ AI Polish & Summarize</span>
-                  </button>
                 </div>
                 <textarea
                   rows="3"
@@ -700,7 +434,7 @@ export default function LeadDetailPage() {
                   <span>Save Call Record</span>
                 </button>
               </div>
-            </form>
+            </fieldset></form>
           </div>
 
           {/* Activity Tabs & Timeline */}
@@ -720,6 +454,7 @@ export default function LeadDetailPage() {
               </button>
 
               <button
+                disabled={lead.counsellingLinked === false}
                 onClick={() => setActiveTab("counselling")}
                 className={`py-3.5 px-4 text-xs font-bold border-b-2 flex items-center gap-2 transition-colors ${
                   activeTab === "counselling"
@@ -728,7 +463,7 @@ export default function LeadDetailPage() {
                 }`}
               >
                 <GraduationCap className="w-3.5 h-3.5 text-[#D97706]" />
-                <span>Counselling ({lead.counsellingSessions?.length || 0})</span>
+                <span>Counselling ({lead.counsellingLinked === false ? "unavailable" : lead.counsellingSessions?.length || 0})</span>
               </button>
 
               <button
@@ -848,24 +583,6 @@ export default function LeadDetailPage() {
                                   {item.notes && <p className="italic text-[#1C2527]">"{item.notes}"</p>}
                                 </div>
 
-                                {/* Interactive Call Recording Player with Waveform & Transcript */}
-                                <CallRecordingAudioPlayer
-                                  callId={item.id}
-                                  leadName={lead.fullName}
-                                  durationSeconds={item.duration || 85}
-                                  sentiment={
-                                    item.title?.toLowerCase().includes("reached") || item.title?.toLowerCase().includes("interested")
-                                      ? "positive"
-                                      : item.notes?.toLowerCase().includes("fee") || item.notes?.toLowerCase().includes("emi")
-                                      ? "objection"
-                                      : "neutral"
-                                  }
-                                  transcript={
-                                    item.notes ||
-                                    `Discussed cohort curriculum for ${lead.courseInterest || "Full Stack Web Development"}. Candidate asked about live mentorship and tuition installment options.`
-                                  }
-                                  counsellorName={item.actorName || "Counsellor"}
-                                />
                               </div>
                             )}
 
@@ -1001,7 +718,7 @@ export default function LeadDetailPage() {
                     <GraduationCap className="w-8 h-8 text-[#7e939a] mx-auto" />
                     <p className="font-semibold text-[#1C2527]">No counselling sessions scheduled yet</p>
                     <button
-                      onClick={() => setIsCounsellingModalOpen(true)}
+                      disabled={!permissions.isManager || lead.counsellingLinked === false} onClick={() => setIsCounsellingModalOpen(true)}
                       className="crm-btn-primary mx-auto shadow-xs"
                     >
                       <GraduationCap className="w-3.5 h-3.5" />
@@ -1015,7 +732,7 @@ export default function LeadDetailPage() {
                         Linked Sessions ({lead.counsellingSessions.length})
                       </span>
                       <button
-                        onClick={() => setIsCounsellingModalOpen(true)}
+                        disabled={!permissions.isManager || lead.counsellingLinked === false} onClick={() => setIsCounsellingModalOpen(true)}
                         className="crm-btn-primary !py-1 !px-2.5 text-xs shadow-xs"
                       >
                         <GraduationCap className="w-3 h-3" />
@@ -1121,12 +838,12 @@ export default function LeadDetailPage() {
               <div className="relative">
                 <select
                   value={lead.status}
-                  disabled={updatingStatus}
+                  disabled={!permissions.isManager || updatingStatus || lead.status === "converted"}
                   onChange={(e) => handleStatusChange(e.target.value)}
                   className="crm-select appearance-none font-bold pr-8"
                 >
                   {STATUSES.map((st) => (
-                    <option key={st.value} value={st.value}>
+                    <option disabled={st.value === "converted"} key={st.value} value={st.value}>
                       {st.label}
                     </option>
                   ))}
@@ -1169,7 +886,7 @@ export default function LeadDetailPage() {
               <div className="relative">
                 <select
                   value={lead.assignedToUserId || ""}
-                  disabled={updatingAssignment}
+                  disabled={!permissions.isManager || updatingAssignment || lead.status === "converted"}
                   onChange={(e) => handleAssignStaff(e.target.value)}
                   className="crm-select appearance-none pr-8 font-medium"
                 >
@@ -1336,7 +1053,7 @@ export default function LeadDetailPage() {
                     className="crm-select"
                   >
                     <option value="session_booked">Session Booked (Upcoming)</option>
-                    <option value="completed">Conducted Immediately (Relief Attributed)</option>
+                    <option value="completed">Conducted Immediately</option>
                     <option value="follow_up">Follow-up Required</option>
                   </select>
                 </div>
@@ -1380,34 +1097,6 @@ export default function LeadDetailPage() {
           </div>
         </div>
       )}
-      {/* Multi-Channel Outreach Engine Modal */}
-      <MultiChannelOutreachModal
-        isOpen={isOutreachModalOpen}
-        onClose={() => setIsOutreachModalOpen(false)}
-        lead={lead}
-        onOutreachSent={handleOutreachSent}
-        currentUser={user}
-      />
-
-      {/* Student Enrollment Modal */}
-      <EnrollStudentModal
-        isOpen={isEnrollModalOpen}
-        onClose={() => setIsEnrollModalOpen(false)}
-        lead={lead}
-        currentUser={user}
-        onEnrollmentComplete={(newEnrollment) => {
-          setActiveEnrollment(newEnrollment);
-          setIsReceiptModalOpen(true);
-          fetchLeadDetails();
-        }}
-      />
-
-      {/* Official Fee Receipt Modal */}
-      <StudentFeeReceiptModal
-        isOpen={isReceiptModalOpen}
-        onClose={() => setIsReceiptModalOpen(false)}
-        enrollment={activeEnrollment}
-      />
     </div>
   );
 }

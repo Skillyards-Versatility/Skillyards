@@ -1,5 +1,4 @@
 import {
-  ensureDefaultSalesTeam,
   findSalesTeamsWithMembers,
   findEligibleReps,
   getRepActiveLeadCount,
@@ -9,8 +8,26 @@ import {
 } from "./crm.assignment.repository";
 import { findLeadById, updateLead, recordAuditEvent } from "./crm.lead.repository";
 
-// Default max active leads per sales rep before capacity cutoff
-const DEFAULT_REP_CAPACITY = 50;
+import { db, leads } from "@repo/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { reserveOwner, ACTIVE, CAPACITY as DEFAULT_REP_CAPACITY } from "./crm.ownership";
+
+async function takeLead(lead, userId, actorUserId) {
+  return db.transaction(async tx => {
+    const [current] = await tx.select().from(leads).where(and(
+      eq(leads.id, lead.id), eq(leads.version, lead.version),
+      isNull(leads.assignedToUserId), isNull(leads.mergedIntoLeadId)
+    )).for("update");
+    if (!current || !ACTIVE.includes(current.status)) throw new Error("Lead is no longer available");
+    await reserveOwner(tx, userId, [current]);
+    const updated = await updateLead(lead.id, { assignedToUserId: userId }, tx);
+    await recordAuditEvent({
+      actorUserId, action: actorUserId ? "LEAD_CLAIMED" : "LEAD_ASSIGNED",
+      entityType: "lead", entityId: lead.id, afterSnapshot: { assignedToUserId: userId },
+    }, tx);
+    return updated;
+  });
+}
 
 /**
  * Automated capacity-aware round-robin assignment engine
@@ -21,27 +38,13 @@ export async function autoAssignLeadService(leadId, options = {}) {
     throw new Error("Lead not found for auto-assignment");
   }
 
-  // Ensure team is present
-  const defaultTeam = await ensureDefaultSalesTeam();
-  const targetTeamId = lead.assignedTeamId || defaultTeam?.id || null;
+  if (lead.assignedToUserId || !ACTIVE.includes(lead.status)) throw new Error("Lead is no longer available");
+  const targetTeamId = lead.assignedTeamId;
 
   // Fetch eligible active reps
   const candidateReps = await findEligibleReps(targetTeamId);
 
   if (candidateReps.length === 0) {
-    // Fallback: No sales reps available
-    await updateLead(leadId, {
-      assignedToUserId: null,
-      assignedTeamId: targetTeamId,
-    });
-
-    await recordAuditEvent({
-      action: "LEAD_ROUTED_UNASSIGNED",
-      entityType: "lead",
-      entityId: leadId,
-      reason: "No active sales representatives found in destination team",
-    });
-
     return {
       assigned: false,
       reason: "NO_ACTIVE_REPRESENTATIVES",
@@ -68,23 +71,6 @@ export async function autoAssignLeadService(leadId, options = {}) {
   const availableReps = repWorkloads.filter((r) => !r.isAtCapacity);
 
   if (availableReps.length === 0) {
-    // Fallback: All reps at capacity, route safely to unassigned queue
-    await updateLead(leadId, {
-      assignedToUserId: null,
-      assignedTeamId: targetTeamId,
-    });
-
-    await recordAuditEvent({
-      action: "LEAD_ROUTED_UNASSIGNED",
-      entityType: "lead",
-      entityId: leadId,
-      reason: `All ${repWorkloads.length} representatives have reached their active lead capacity limit (${DEFAULT_REP_CAPACITY})`,
-      afterSnapshot: {
-        capacityLimit: DEFAULT_REP_CAPACITY,
-        teamId: targetTeamId,
-      },
-    });
-
     return {
       assigned: false,
       reason: "CAPACITY_EXHAUSTED",
@@ -109,24 +95,7 @@ export async function autoAssignLeadService(leadId, options = {}) {
 
   const chosenRep = availableReps[0];
 
-  // Assign lead
-  const updated = await updateLead(leadId, {
-    assignedToUserId: chosenRep.id,
-    assignedTeamId: targetTeamId,
-  });
-
-  await recordAuditEvent({
-    action: "LEAD_ASSIGNED",
-    entityType: "lead",
-    entityId: leadId,
-    reason: `Automated round-robin assignment (${chosenRep.activeCount} active leads)`,
-    afterSnapshot: {
-      assignedToUserId: chosenRep.id,
-      assignedToUserName: chosenRep.name,
-      assignedTeamId: targetTeamId,
-      activeCountBeforeAssignment: chosenRep.activeCount,
-    },
-  });
+  const updated = await takeLead(lead, chosenRep.id, null);
 
   return {
     assigned: true,
@@ -136,88 +105,10 @@ export async function autoAssignLeadService(leadId, options = {}) {
   };
 }
 
-/**
- * Manual assignment or reassignment by staff/manager
- */
-export async function manualAssignLeadService(
-  leadId,
-  { repId = null, teamId = null, reason = "Manual assignment" },
-  actorUserId
-) {
-  const lead = await findLeadById(leadId);
-  if (!lead) {
-    throw new Error("Lead not found");
-  }
-
-  if (repId) {
-    const activeCount = await getRepActiveLeadCount(repId);
-    if (activeCount >= DEFAULT_REP_CAPACITY) {
-      // Allowed with explicit override audit
-      reason += ` (Note: Rep currently at/above capacity with ${activeCount} active leads)`;
-    }
-  }
-
-  const updated = await updateLead(leadId, {
-    assignedToUserId: repId || null,
-    assignedTeamId: teamId || lead.assignedTeamId || null,
-  });
-
-  await recordAuditEvent({
-    actorUserId,
-    action: repId ? "LEAD_ASSIGNED" : "LEAD_UNASSIGNED",
-    entityType: "lead",
-    entityId: leadId,
-    reason,
-    beforeSnapshot: {
-      assignedToUserId: lead.assignedToUserId,
-      assignedTeamId: lead.assignedTeamId,
-    },
-    afterSnapshot: {
-      assignedToUserId: repId || null,
-      assignedTeamId: teamId || lead.assignedTeamId || null,
-    },
-  });
-
-  return updated;
-}
-
-/**
- * Claim an unassigned lead into the logged-in rep's pipeline
- */
 export async function claimLeadService(leadId, repUserId) {
   const lead = await findLeadById(leadId);
-  if (!lead) {
-    throw new Error("Lead not found");
-  }
-
-  if (lead.assignedToUserId) {
-    throw new Error("Lead has already been claimed by another representative");
-  }
-
-  const activeCount = await getRepActiveLeadCount(repUserId);
-  if (activeCount >= DEFAULT_REP_CAPACITY) {
-    throw new Error(
-      `Cannot claim lead: You have reached your active lead capacity limit (${DEFAULT_REP_CAPACITY})`
-    );
-  }
-
-  const updated = await updateLead(leadId, {
-    assignedToUserId: repUserId,
-  });
-
-  await recordAuditEvent({
-    actorUserId: repUserId,
-    action: "LEAD_CLAIMED",
-    entityType: "lead",
-    entityId: leadId,
-    reason: "Representative claimed unassigned prospect from queue",
-    afterSnapshot: {
-      assignedToUserId: repUserId,
-      activeCountBeforeClaim: activeCount,
-    },
-  });
-
-  return updated;
+  if (!lead) throw new Error("Lead not found");
+  return takeLead(lead, repUserId, repUserId);
 }
 
 /**

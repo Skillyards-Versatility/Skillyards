@@ -2,7 +2,7 @@ import { db } from "@repo/db";
 import { crmAuditEvents, leads } from "@repo/db/schema";
 import { eq } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 
 /**
@@ -82,4 +82,4 @@ async function postOutreachHandler(req, { ctx, params }) {
   }
 }
 
-export const POST = createProtectedRoute(postOutreachHandler, { policy: canAccessCrm });
+export const POST = createProtectedRoute(postOutreachHandler, { policy: crmReleaseHold });

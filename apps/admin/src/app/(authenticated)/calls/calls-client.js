@@ -300,11 +300,11 @@ export function CallsClient({
 
     try {
       const response = await fetch(`${API}/api/telephony/audit`, {
+        credentials: "include",
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           followUpId: call.id,
-          recordingUrl: call.recordingUrl,
         }),
       });
 
@@ -495,7 +495,7 @@ export function CallsClient({
   const handlePlayCall = (call) => {
     if (!call.recordingUrl) return;
 
-    const playUrl = `${API}/api/telephony/playback?key=${call.recordingUrl}`;
+    const playUrl = `${API}/api/telephony/playback?followUpId=${encodeURIComponent(call.id)}`;
 
     if (activeCall?.id === call.id) {
       const audioElement = document.getElementById("global-audio-player");
@@ -1008,7 +1008,7 @@ export function CallsClient({
 
                         {/* Outcome Badge */}
                         <div>
-                          {call.outcome === "reached" ? (
+                          {["reached", "callback_requested", "interested", "not_interested"].includes(call.outcome) ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
                               <PhoneCall className="h-3 w-3" />
                               Reached
@@ -1058,7 +1058,7 @@ export function CallsClient({
                               className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-all cursor-pointer shadow-sm"
                             >
                               <Brain className="h-3 w-3 text-indigo-600 animate-pulse" />
-                              View Audit ({call.analysis?.leadScore || 0})
+                              View Audit ({call.analysis?.overallScore ?? "—"})
                             </button>
                           ) : call.aiStatus === "processing" ||
                             auditingIds.includes(call.id) ? (
@@ -1224,7 +1224,7 @@ export function CallsClient({
 
                           {/* Outcome */}
                           <td className="px-5 py-4">
-                            {call.outcome === "reached" ? (
+                            {["reached", "callback_requested", "interested", "not_interested"].includes(call.outcome) ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
                                 <PhoneCall className="h-3 w-3" />
                                 Reached
@@ -1267,7 +1267,7 @@ export function CallsClient({
                                 className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-all cursor-pointer shadow-sm"
                               >
                                 <Brain className="h-3 w-3 text-indigo-600 animate-pulse" />
-                                View Audit ({call.analysis?.leadScore || 0})
+                                View Audit ({call.analysis?.overallScore ?? "—"})
                               </button>
                             ) : call.aiStatus === "processing" ||
                               auditingIds.includes(call.id) ? (
@@ -1416,6 +1416,7 @@ export function CallsClient({
           <div className="w-full md:flex-1 md:max-w-xl">
             <audio
               id="global-audio-player"
+              crossOrigin="use-credentials"
               src={audioUrl}
               controls
               className="w-full h-9 rounded-lg"

@@ -6,15 +6,15 @@ import { usePathname } from "next/navigation";
 import { CrmSidebar } from "@/components/layout/CrmSidebar";
 import { CrmHeader } from "@/components/layout/CrmHeader";
 import { NewLeadModal } from "@/components/leads/NewLeadModal";
-import { Keyboard, X, ShieldAlert, ArrowRight, RotateCcw } from "lucide-react";
+import { Keyboard, X, ShieldAlert, ArrowRight } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
-import { CrmChatbotWidget } from "@/components/chatbot/CrmChatbotWidget";
+
 
 function DashboardLayoutContent({ children }) {
   const pathname = usePathname() || "/";
   const isFullBleedPage = pathname === "/inbox";
-  const { permissions, resetPersona } = useAuth();
+  const { permissions } = useAuth();
   const isRouteAllowed = permissions?.canAccessRoute ? permissions.canAccessRoute(pathname) : true;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -27,7 +27,7 @@ function DashboardLayoutContent({ children }) {
       const activeTag = document.activeElement?.tagName;
       if (["INPUT", "TEXTAREA"].includes(activeTag)) return;
 
-      if (e.key === "n" || e.key === "N") {
+      if (permissions.isManager && (e.key === "n" || e.key === "N")) {
         e.preventDefault();
         setIsModalOpen(true);
       } else if (e.key === "?") {
@@ -39,18 +39,18 @@ function DashboardLayoutContent({ children }) {
         setIsMobileSidebarOpen(false);
       }
     };
-    const openModalHandler = () => setIsModalOpen(true);
+    const openModalHandler = () => permissions.isManager && setIsModalOpen(true);
     window.addEventListener("keydown", handleKeyDown);
     window.addEventListener("open-new-lead-modal", openModalHandler);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("open-new-lead-modal", openModalHandler);
     };
-  }, []);
+  }, [permissions.isManager]);
 
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-[radial-gradient(135%_100%_at_50%_0%,#FFFDF9_0%,#F5E8D6_40%,#EBD8BE_75%,#DFC5A4_100%)] text-[#1C2527] selection:bg-[#D97706]/30 selection:text-[#1C2527]">
-      {/* Full-Width Top Header containing permanent Skillyards Logo, Search, Persona Switcher & Notifications */}
+      {/* Full-Width Top Header containing permanent Skillyards logo, search and signed-in account */}
       <CrmHeader
         onNewLeadClick={() => setIsModalOpen(true)}
         onMenuToggle={() => setIsMobileSidebarOpen((prev) => !prev)}
@@ -73,13 +73,13 @@ function DashboardLayoutContent({ children }) {
               </div>
               <div className="space-y-1.5">
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#0c1316] text-[#F59E0B] text-[10.5px] font-bold uppercase tracking-wider">
-                  Role Permission Preview
+                  CRM access
                 </span>
                 <h2 className="text-lg font-extrabold text-[#1C2527]">
-                  Restricted for {permissions?.persona?.label}
+                  Module unavailable
                 </h2>
                 <p className="text-xs text-[#5A6E71] leading-relaxed">
-                  The <code className="font-mono text-[#B45309] font-semibold">{pathname}</code> module requires higher role permissions (e.g. Sales Manager / Admin). Sidebar modules and page actions have automatically adapted to this persona.
+                  The <code className="font-mono text-[#B45309] font-semibold">{pathname}</code> module is paused or unavailable for your role.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
@@ -87,17 +87,9 @@ function DashboardLayoutContent({ children }) {
                   href="/"
                   className="crm-btn-secondary !py-2 !px-4 text-xs flex items-center gap-1.5"
                 >
-                  <span>Go to Allowed Dashboard</span>
+                  <span>Return to dashboard</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
-                <button
-                  type="button"
-                  onClick={resetPersona}
-                  className="crm-btn-primary !py-2 !px-4 text-xs flex items-center gap-1.5 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Switch Back to Admin</span>
-                </button>
               </div>
             </div>
           </main>
@@ -114,8 +106,7 @@ function DashboardLayoutContent({ children }) {
         )}
       </div>
 
-      {/* Persistent Bottom-Right CRM AI Copilot Chatbot */}
-      <CrmChatbotWidget />
+
 
       {/* Keyboard Shortcuts Cheatsheet Modal */}
       {showShortcutsModal && (
@@ -136,7 +127,7 @@ function DashboardLayoutContent({ children }) {
 
             <div className="p-5 space-y-3">
               {[
-                { key: "N", desc: "Open Register New Lead modal from anywhere" },
+                ...(permissions.isManager ? [{ key: "N", desc: "Register a new lead" }] : []),
                 { key: "/", desc: "Focus Global Search in top navbar" },
                 { key: "?", desc: "Toggle this Keyboard Shortcuts guide" },
                 { key: "Esc", desc: "Close any open modal or dropdown" },

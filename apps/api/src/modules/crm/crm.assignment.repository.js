@@ -4,61 +4,10 @@ import {
   users,
   salesTeams,
   salesTeamMemberships,
-  crmUserRoles,
 } from "@repo/db/schema";
-import { eq, and, or, isNull, inArray, desc, sql } from "drizzle-orm";
+import { eq, and, isNull, inArray, desc, sql } from "drizzle-orm";
 
-const ACTIVE_LEAD_STATUSES = [
-  "new",
-  "contacted",
-  "follow_up",
-  "counselling_scheduled",
-];
-
-/**
- * Ensure at least one active sales team exists with active reps.
- */
-export async function ensureDefaultSalesTeam() {
-  try {
-    const [existingTeam] = await db
-      .select()
-      .from(salesTeams)
-      .where(eq(salesTeams.isActive, true))
-      .limit(1);
-
-    if (existingTeam) return existingTeam;
-
-    // Create default sales team
-    const [createdTeam] = await db
-      .insert(salesTeams)
-      .values({
-        name: "Skillyards Primary Sales",
-        isActive: true,
-      })
-      .returning();
-
-    // Find users with sales/admin roles to attach
-    const eligibleUsers = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(or(eq(users.role, "SALES"), eq(users.role, "MANAGER"), eq(users.role, "ADMIN")))
-      .limit(10);
-
-    for (const u of eligibleUsers) {
-      await db.insert(salesTeamMemberships).values({
-        teamId: createdTeam.id,
-        userId: u.id,
-        changedByUserId: u.id,
-        changeReason: "Initial default team setup",
-      });
-    }
-
-    return createdTeam;
-  } catch (err) {
-    console.error("Failed in ensureDefaultSalesTeam:", err);
-    return null;
-  }
-}
+import { ACTIVE as ACTIVE_LEAD_STATUSES } from "./crm.ownership";
 
 /**
  * Find active sales teams with member count
@@ -106,46 +55,11 @@ export async function findSalesTeamsWithMembers() {
  * Find eligible representatives for assignment
  */
 export async function findEligibleReps(teamId = null) {
-  let repUsers = [];
-
-  if (teamId) {
-    repUsers = await db
-      .select({
-        id: users.id,
-        name: users.name,
-        email: users.email,
-        role: users.role,
-      })
-      .from(salesTeamMemberships)
-      .innerJoin(users, eq(salesTeamMemberships.userId, users.id))
-      .where(
-        and(
-          eq(salesTeamMemberships.teamId, teamId),
-          isNull(salesTeamMemberships.endedAt)
-        )
-      );
-  }
-
-  // Fallback: If no members in team or team not specified, look for sales/admin users
-  if (repUsers.length === 0) {
-    repUsers = await db
-      .select({
-        id: users.id,
-        name: users.name,
-        email: users.email,
-        role: users.role,
-      })
-      .from(users)
-      .where(
-        or(
-          eq(users.role, "SALES"),
-          eq(users.role, "MANAGER"),
-          eq(users.role, "ADMIN")
-        )
-      );
-  }
-
-  return repUsers;
+  return db.selectDistinct({ id: users.id, name: users.name }).from(salesTeamMemberships)
+    .innerJoin(users, eq(salesTeamMemberships.userId, users.id))
+    .innerJoin(salesTeams, eq(salesTeamMemberships.teamId, salesTeams.id))
+    .where(and(eq(salesTeams.isActive, true), isNull(salesTeamMemberships.endedAt),
+      eq(users.role, "SALES"), teamId ? eq(salesTeams.id, teamId) : undefined));
 }
 
 /**
@@ -186,6 +100,7 @@ export async function getRepLastAssignedAt(userId) {
 export async function findUnassignedLeads({ limit = 50, offset = 0 } = {}) {
   const whereClause = and(
     isNull(leads.assignedToUserId),
+    inArray(leads.status, ACTIVE_LEAD_STATUSES),
     isNull(leads.mergedIntoLeadId)
   );
 

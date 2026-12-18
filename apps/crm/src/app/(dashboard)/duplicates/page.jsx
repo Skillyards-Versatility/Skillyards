@@ -19,49 +19,6 @@ const CONFIDENCE_BADGES = {
   low: "crm-badge crm-badge-info",
 };
 
-const FALLBACK_DUPLICATE_REVIEWS = [
-  {
-    id: "dup-1",
-    status: "pending",
-    confidenceCategory: "high",
-    createdAt: new Date(Date.now() - 3600000 * 4).toISOString(),
-    candidateLeadId: "lead-101",
-    candidateLeadName: "Aarav Sharma",
-    candidateLeadPhone: "+91 98765 43210",
-    candidateLeadEmail: "aarav.sharma@example.com",
-    candidateLeadStatus: "counselling_scheduled",
-    enquiryFirstName: "Aarav",
-    enquiryLastName: "Sharma",
-    enquiryPhone: "+91 98765 43210",
-    enquiryEmail: "aarav.tech@gmail.com",
-    enquiryMessage: "Interested in the upcoming Full Stack batch starting next month. Please share course fee breakdown.",
-    matchingEvidence: {
-      matchedField: "phone",
-      conflictType: "phone_exact_email_differ",
-    },
-  },
-  {
-    id: "dup-2",
-    status: "pending",
-    confidenceCategory: "medium",
-    createdAt: new Date(Date.now() - 3600000 * 12).toISOString(),
-    candidateLeadId: "lead-103",
-    candidateLeadName: "Rohan Verma",
-    candidateLeadPhone: "+91 97234 56789",
-    candidateLeadEmail: "rohan.v@example.com",
-    candidateLeadStatus: "contacted",
-    enquiryFirstName: "Rohan",
-    enquiryLastName: "Verma",
-    enquiryPhone: "+91 91234 98765",
-    enquiryEmail: "rohan.v@example.com",
-    enquiryMessage: "Inquiring about weekend classes for Python Data Science specialization.",
-    matchingEvidence: {
-      matchedField: "email",
-      conflictType: "email_exact_phone_differ",
-    },
-  },
-];
-
 export default function DuplicateReviewsPage() {
   const searchParams = useSearchParams();
   const [reviews, setReviews] = useState([]);
@@ -81,24 +38,16 @@ export default function DuplicateReviewsPage() {
     else if (t === null) setStatusFilter("pending");
   }, [searchParams]);
 
+  const [error, setError] = useState("");
   const fetchReviews = async () => {
+    setError("");
     try {
       setLoading(true);
-      const data = await crmApi.getDuplicates({ status: statusFilter });
-      if (Array.isArray(data) && data.length > 0) {
-        setReviews(data);
-      } else {
-        const filtered = statusFilter
-          ? FALLBACK_DUPLICATE_REVIEWS.filter((r) => r.status === statusFilter)
-          : FALLBACK_DUPLICATE_REVIEWS;
-        setReviews(filtered);
-      }
-    } catch (err) {
-      console.warn("Could not load duplicate reviews from backend:", err.message);
-      const filtered = statusFilter
-        ? FALLBACK_DUPLICATE_REVIEWS.filter((r) => r.status === statusFilter)
-        : FALLBACK_DUPLICATE_REVIEWS;
-      setReviews(filtered);
+      const data = await crmApi.getDuplicates({ status: statusFilter || "all" });
+      setReviews(data);
+    } catch {
+      setReviews([]);
+      setError("Could not load reviews.");
     } finally {
       setLoading(false);
     }
@@ -108,11 +57,11 @@ export default function DuplicateReviewsPage() {
     fetchReviews();
   }, [statusFilter]);
 
-  const handleResolve = async (reviewId, decision) => {
+  const handleResolve = async (reviewId, decision, leadId) => {
     try {
       setActionLoadingId(reviewId);
       await crmApi.resolveDuplicate(reviewId, {
-        decision,
+        decision, leadId,
         reason:
           decision === "confirm_same"
             ? "Verified by sales manager as the same prospect"
@@ -120,17 +69,7 @@ export default function DuplicateReviewsPage() {
       });
       await fetchReviews();
     } catch (err) {
-      console.warn("Backend error during duplicate resolution, applying optimistic local state update:", err.message);
-      setReviews((prev) =>
-        prev.map((r) =>
-          r.id === reviewId
-            ? {
-                ...r,
-                status: decision === "confirm_same" ? "resolved_existing_lead" : "resolved_new_lead",
-              }
-            : r
-        )
-      );
+      alert(err.message || "Failed to save changes.");
     } finally {
       setActionLoadingId(null);
     }
@@ -179,7 +118,7 @@ export default function DuplicateReviewsPage() {
       </div>
 
       {/* Review List */}
-      {loading ? (
+      {error ? <p role="alert">{error}</p> : loading ? (
         <div className="py-24 flex flex-col items-center justify-center text-[#7e939a] gap-2">
           <Loader2 className="w-6 h-6 animate-spin text-[#D97706]" />
           <span className="text-xs">Checking duplicate candidates...</span>
@@ -299,13 +238,17 @@ export default function DuplicateReviewsPage() {
                       {isProcessing ? "Processing..." : "Confirm Separate People"}
                     </button>
 
+                    {isCollision && <button className="crm-btn-secondary" disabled={isProcessing}
+                      onClick={() => handleResolve(rev.id, "confirm_same", evidence.emailMatchLeadId)}>
+                      Use email match · {evidence.emailMatchLeadName}
+                    </button>}
                     <button
-                      onClick={() => handleResolve(rev.id, "confirm_same")}
+                      onClick={() => handleResolve(rev.id, "confirm_same", rev.candidateLeadId)}
                       disabled={isProcessing}
                       className="crm-btn-primary"
                     >
                       <GitMerge className="w-3.5 h-3.5" />
-                      <span>{isProcessing ? "Resolving..." : "Confirm Same Person (Associate)"}</span>
+                      <span>{isProcessing ? "Resolving..." : isCollision ? "Use phone match" : "Confirm Same Person (Associate)"}</span>
                     </button>
                   </div>
                 ) : (

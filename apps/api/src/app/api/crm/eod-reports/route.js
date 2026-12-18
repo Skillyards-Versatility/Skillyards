@@ -1,25 +1,16 @@
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { canAccessCrm, crmReleaseHold } from "@/modules/crm/crm.permissions";
 import {
   submitEodReportService,
   getEodReportsListService,
 } from "@/modules/crm/crm.eod.service";
 import { success, error } from "@/utils/response";
-import { ROLES } from "@/lib/permissions";
 
 async function getEodReportsHandler(req, { ctx }) {
   try {
     const { searchParams } = new URL(req.url);
 
-    const isElevated =
-      [ROLES.ADMIN, ROLES.MANAGER].includes(ctx.session?.role) ||
-      ctx.session?.crmRoles?.includes("crm_admin") ||
-      ctx.session?.crmRoles?.includes("sales_manager");
-
-    const userScope = {
-      scopedToUser: !isElevated && searchParams.get("scope") !== "all",
-      userId: ctx.session?.userId,
-    };
+    const userScope = ctx.session;
 
     const query = {
       date: searchParams.get("date") || undefined,
@@ -74,5 +65,5 @@ export const GET = createProtectedRoute(getEodReportsHandler, {
 });
 
 export const POST = createProtectedRoute(postEodReportHandler, {
-  policy: canAccessCrm,
+  policy: crmReleaseHold,
 });

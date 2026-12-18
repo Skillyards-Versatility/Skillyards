@@ -1,11 +1,12 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
-const secretKey =
-  process.env.JWT_SECRET || "skillyards_secret_key_change_me_in_prod";
-const encodedKey = new TextEncoder().encode(secretKey);
+const encodedKey = process.env.JWT_SECRET
+  ? new TextEncoder().encode(process.env.JWT_SECRET)
+  : null;
 
 export async function encrypt(payload) {
+  if (!encodedKey) throw new Error("JWT_SECRET is required");
   return new SignJWT(payload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -14,7 +15,7 @@ export async function encrypt(payload) {
 }
 
 export async function decrypt(session) {
-  if (!session) return null;
+  if (!session || !encodedKey) return null;
 
   try {
     const { payload } = await jwtVerify(session, encodedKey, {
@@ -30,7 +31,7 @@ export async function decrypt(session) {
 export async function getSession() {
   const cookieStore = await cookies();
   const session = cookieStore.get("session")?.value;
-  if (!session) return null;
+  if (!session || !encodedKey) return null;
   return await decrypt(session);
 }
 
@@ -46,6 +47,7 @@ export async function updateSession() {
 
   // Refresh the session so it doesn't expire
   const parsed = await decrypt(session);
+  if (!parsed) return;
   parsed.expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   const res = await encrypt(parsed);
 
@@ -70,6 +72,7 @@ export async function updateSessionCookie(updates) {
   if (!session) return;
 
   const parsed = await decrypt(session);
+  if (!parsed) return;
   Object.assign(parsed, updates, {
     expires: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
   });

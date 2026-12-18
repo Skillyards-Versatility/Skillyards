@@ -150,9 +150,8 @@ export default function CsvImportModal({
       return;
     }
 
-    const rowsToImport = mappedPreview
-      .filter((r) => r.isValid && (!skipDuplicates || !r.isDuplicate))
-      .map((r) => r.data);
+    const eligible = mappedPreview.filter(r => r.isValid && (!skipDuplicates || !r.isDuplicate));
+    const rowsToImport = eligible.map(r => r.data);
 
     if (rowsToImport.length === 0) {
       setParseError("No eligible rows to import (all rows invalid or skipped duplicates).");
@@ -164,12 +163,14 @@ export default function CsvImportModal({
     try {
       const res = await onImport({
         rows: rowsToImport,
+        rowNumbers: eligible.map(r => r.rowIndex),
         skipDuplicates,
         clientSkippedDuplicates: skipDuplicates ? stats.duplicates : 0,
         clientInvalidCount: stats.invalid,
       });
+      if (!Number.isInteger(res?.importedCount)) throw new Error("Import was not confirmed");
       setImportResult({
-        importedCount: res?.importedCount ?? rowsToImport.length,
+        importedCount: res.importedCount,
         skippedCount:
           (res?.skippedCount ?? 0) + (skipDuplicates ? stats.duplicates : 0),
         failedCount: (res?.failedCount ?? 0) + stats.invalid,

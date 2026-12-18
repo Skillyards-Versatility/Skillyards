@@ -1,135 +1,31 @@
-/**
- * Skillyards Sales CRM — Role & Persona Permissions Matrix
- * Single source of truth for instant RBAC persona previewing across navbar, sidebar, and pages.
- */
-
-export const CRM_PERSONAS = [
-  {
-    key: "sales_manager",
-    role: "ADMIN",
-    label: "Sales Manager / Admin",
-    shortLabel: "Manager / Admin",
-    crmRoles: ["crm_admin", "sales_manager"],
-    sampleName: "Priya Sharma",
-    description: "Full team access, MIS analytics, payouts & EOD amendments",
-    allowedRoutes: [
-      "/",
-      "/analytics",
-      "/leads",
-      "/routing",
-      "/campaigns",
-      "/duplicates",
-      "/queue",
-      "/follow-ups",
-      "/inbox",
-      "/counselling",
-      "/admissions",
-      "/incentives",
-      "/cohorts",
-      "/cadences",
-      "/eod",
-    ],
-  },
-  {
-    key: "counsellor",
-    role: "STAFF",
-    label: "Senior Counsellor",
-    shortLabel: "Counsellor",
-    crmRoles: ["counsellor"],
-    sampleName: "Amit Kumar",
-    description: "Counselling bookings, admissions & target relief",
-    allowedRoutes: [
-      "/",
-      "/leads",
-      "/queue",
-      "/follow-ups",
-      "/inbox",
-      "/counselling",
-      "/admissions",
-      "/cohorts",
-      "/eod",
-    ],
-  },
-  {
-    key: "telecaller",
-    role: "STAFF",
-    label: "Telecaller Rep",
-    shortLabel: "Telecaller",
-    crmRoles: ["telecaller"],
-    sampleName: "Vikram Malhotra",
-    description: "Lead intake, call dials, follow-up queue & own EOD",
-    allowedRoutes: [
-      "/",
-      "/leads",
-      "/queue",
-      "/follow-ups",
-      "/inbox",
-      "/counselling",
-      "/eod",
-    ],
-  },
-];
-
-export const PERSONA_BY_KEY = Object.fromEntries(
-  CRM_PERSONAS.map((p) => [p.key, p])
-);
-
-export function resolvePersona(user, crmRoles = []) {
-  const roles = Array.isArray(crmRoles) ? crmRoles : [];
-
-  if (
-    roles.includes("crm_admin") ||
-    roles.includes("sales_manager") ||
-    user?.role === "ADMIN" ||
-    user?.role === "MANAGER"
-  ) {
-    return PERSONA_BY_KEY.sales_manager;
+// Navigation mirrors the scopes enforced by the API. Modules with simulated
+// operations stay out of the live workspace until their release checks pass.
+export function resolvePersona(user, roles = []) {
+  if (!user?.id) return null;
+  if (["ADMIN", "MANAGER"].includes(user.role) || roles.some(r => ["crm_admin", "sales_manager"].includes(r))) {
+    return { key: "sales_manager", label: "CRM Manager" };
   }
-
-  if (roles.includes("telecaller") || roles.includes("bda")) {
-    return PERSONA_BY_KEY.telecaller;
+  if (roles.includes("sales_lead")) return { key: "sales_lead", label: "Sales Lead" };
+  if (roles.includes("counsellor")) return { key: "counsellor", label: "Counsellor" };
+  if (user.role === "SALES" || roles.some(r => ["bda", "telecaller"].includes(r))) {
+    return { key: "telecaller", label: "Sales Representative" };
   }
-
-  if (roles.includes("counsellor")) {
-    return PERSONA_BY_KEY.counsellor;
-  }
-
-  return PERSONA_BY_KEY.sales_manager;
+  return null;
 }
 
 export function getPermissionsForUser(user, crmRoles = []) {
   const persona = resolvePersona(user, crmRoles);
-  const allowedSet = new Set(persona.allowedRoutes);
-  const isManager = persona.key === "sales_manager";
-  const isCounsellor = persona.key === "counsellor";
-  const isTelecaller = persona.key === "telecaller";
-
-  const canAccessRoute = (href = "/") => {
-    const cleanPath = String(href).split("?")[0].split("#")[0] || "/";
-    if (allowedSet.has(cleanPath)) return true;
-    // Allow dynamic detail sub-routes like /leads/[id] if /leads is allowed
-    const baseSegment = "/" + cleanPath.split("/").filter(Boolean)[0];
-    return allowedSet.has(baseSegment);
-  };
-
+  const isManager = persona?.key === "sales_manager";
+  const allowedRoutes = persona ? ["/", "/leads", "/follow-ups"] : [];
+  if (isManager) allowedRoutes.push("/counselling", "/duplicates", "/queue");
   return {
-    persona,
-    personaKey: persona.key,
-    allowedRoutes: persona.allowedRoutes,
-    canAccessRoute,
-    isManager,
-    isCounsellor,
-    isTelecaller,
-    canViewAnalytics: isManager,
-    canManageCampaigns: isManager,
+    persona, personaKey: persona?.key, isManager, allowedRoutes,
     canResolveDuplicates: isManager,
-    canApprovePayouts: isManager,
-    canAmendEod: isManager,
     canViewAllTeam: isManager,
     canBulkReassign: isManager,
-    canManageRouting: isManager,
-    canManageCadences: isManager,
-    canManageAdmissions: isManager || isCounsellor,
-    canManageCohorts: isManager || isCounsellor,
+    canAccessRoute(href) {
+      const path = href.split(/[?#]/)[0];
+      return allowedRoutes.includes(path) || (!!persona && /^\/leads\/[^/]+$/.test(path));
+    },
   };
 }

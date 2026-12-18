@@ -1,7 +1,7 @@
 import { db } from "@repo/db";
 import { crmAuditEvents } from "@repo/db/schema";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 
 /**
@@ -67,4 +67,4 @@ async function sendReminderHandler(req, { ctx }) {
   }
 }
 
-export const POST = createProtectedRoute(sendReminderHandler, { policy: canAccessCrm });
+export const POST = createProtectedRoute(sendReminderHandler, { policy: crmReleaseHold });

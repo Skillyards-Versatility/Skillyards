@@ -1,5 +1,5 @@
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { canAccessCrm, canUseCrm } from "@/modules/crm/crm.permissions";
 import {
   getLeadsService,
   createLeadService,
@@ -16,13 +16,13 @@ async function getLeadsHandler(req, { ctx }) {
   try {
     const data = await getLeadsService({
       query: { status, search, page, limit },
-      userScope: { userId: ctx.session?.userId },
+      userScope: ctx.session,
     });
 
     return Response.json(success(data, "Leads fetched successfully"));
   } catch (err) {
-    ctx.error("CRM_GET_LEADS_FAILED", { error: err.message });
-    return Response.json(error(err.message || "Failed to fetch leads"), {
+    ctx.error("CRM_GET_LEADS_FAILED", { code: err.cause?.code || err.code || "UNKNOWN" });
+    return Response.json(error("Failed to fetch leads"), {
       status: 500,
     });
   }
@@ -49,7 +49,7 @@ async function postLeadHandler(req, { ctx }) {
 }
 
 export const GET = createProtectedRoute(getLeadsHandler, {
-  policy: canAccessCrm,
+  policy: canUseCrm,
 });
 
 export const POST = createProtectedRoute(postLeadHandler, {

@@ -6,7 +6,8 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently \"npm run dev -w apps/api\" \"npm run dev -w apps/erp\" \"npm run dev -w apps/website\" \"npm run dev -w apps/ai-service\"",
+    "dev": "concurrently \"npm run dev -w apps/api\" \"npm run dev -w apps/admin\" \"npm run dev -w apps/crm\" \"npm run dev -w apps/website\" \"npm run dev -w apps/ai-service\"",
+    "test:crm": "node --test --test-isolation=none apps/api/test/crm.test.mjs",
     "dev:api": "npm run dev -w apps/api",
     "dev:admin": "npm run dev -w apps/admin",
     "dev:crm": "npm run dev -w apps/crm",
@@ -26,6 +27,7 @@
     "next": "16.1.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.3.14",
     "concurrently": "^9.2.1"
   },
   "x-team": {

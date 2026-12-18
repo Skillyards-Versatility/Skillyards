@@ -2,7 +2,7 @@ import { db } from "@repo/db";
 import { crmAuditEvents, leads, users } from "@repo/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 
 const UUID_REGEX =
@@ -131,8 +131,8 @@ async function postRoutingHandler(req, { ctx }) {
 }
 
 export const GET = createProtectedRoute(getRoutingHandler, {
-  policy: canAccessCrm,
+  policy: crmReleaseHold,
 });
 export const POST = createProtectedRoute(postRoutingHandler, {
-  policy: canAccessCrm,
+  policy: crmReleaseHold,
 });

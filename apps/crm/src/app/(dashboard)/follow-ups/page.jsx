@@ -22,72 +22,9 @@ import {
 import { crmApi } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 
-const FALLBACK_FOLLOW_UPS_DATA = {
-  counts: { overdue: 1, dueToday: 2, upcoming: 1, completed: 1, totalActive: 4 },
-  overdue: [
-    {
-      id: "fu-overdue-1",
-      leadId: "lead-106",
-      leadFullName: "Divya Nair",
-      leadPhone: "+91 97567 89012",
-      telecallerName: "Vikram Malhotra",
-      callbackAt: new Date(Date.now() - 3600000 * 3).toISOString(),
-      notes: "Student was commuting during morning call. Requested prompt evening callback.",
-      status: "scheduled",
-    },
-  ],
-  dueToday: [
-    {
-      id: "fu-today-1",
-      leadId: "lead-101",
-      leadFullName: "Aarav Sharma",
-      leadPhone: "+91 98765 43210",
-      telecallerName: "Priya Patel",
-      callbackAt: new Date(Date.now() + 3600000 * 2).toISOString(),
-      notes: "Verify parent consent for Full Stack MERN program and tuition details.",
-      status: "scheduled",
-    },
-    {
-      id: "fu-today-2",
-      leadId: "lead-103",
-      leadFullName: "Rohan Verma",
-      leadPhone: "+91 97234 56789",
-      telecallerName: "Priya Patel",
-      callbackAt: new Date(Date.now() + 3600000 * 4).toISOString(),
-      notes: "Follow up regarding online counseling slot booking preference.",
-      status: "scheduled",
-    },
-  ],
-  upcoming: [
-    {
-      id: "fu-upcoming-1",
-      leadId: "lead-104",
-      leadFullName: "Sneha Mukherjee",
-      leadPhone: "+91 99345 67890",
-      telecallerName: "Amit Kumar",
-      callbackAt: new Date(Date.now() + 86400000 * 1.5).toISOString(),
-      notes: "Post-demo lecture review discussion scheduled for tomorrow morning.",
-      status: "scheduled",
-    },
-  ],
-  completed: [
-    {
-      id: "fu-completed-1",
-      leadId: "lead-105",
-      leadFullName: "Kabir Mehta",
-      leadPhone: "+91 98456 78901",
-      telecallerName: "Priya Patel",
-      callbackAt: new Date(Date.now() - 86400000).toISOString(),
-      notes: "Discussed batch timing options and syllabus outline.",
-      completionNotes: "Confirmed enrollment in weekend cohort. Down payment verified.",
-      status: "completed",
-    },
-  ],
-};
-
 export default function FollowUpsPage() {
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { permissions } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState({
@@ -122,18 +59,16 @@ export default function FollowUpsPage() {
   const [rescheduleReason, setRescheduleReason] = useState("");
   const [submittingAction, setSubmittingAction] = useState(false);
 
+  const [error, setError] = useState("");
   const fetchFollowUps = async () => {
+    setError("");
     try {
       setLoading(true);
       const res = await crmApi.getFollowUps({ scope });
-      if (res && res.counts && (res.counts.totalActive > 0 || res.counts.completed > 0)) {
-        setData(res);
-      } else {
-        setData(FALLBACK_FOLLOW_UPS_DATA);
-      }
-    } catch (err) {
-      console.warn("Could not load follow-up tasks from backend, using fallback queue:", err.message);
-      setData(FALLBACK_FOLLOW_UPS_DATA);
+      setData(res);
+    } catch {
+      setError("Could not load callbacks.");
+      setData({ counts: {}, overdue: [], dueToday: [], upcoming: [], completed: [] });
     } finally {
       setLoading(false);
     }
@@ -172,46 +107,14 @@ export default function FollowUpsPage() {
         });
       } else if (modalMode === "reschedule") {
         await crmApi.rescheduleFollowUp(actionTask.id, {
-          newCallbackAt,
+          newCallbackAt: new Date(newCallbackAt).toISOString(),
           reason: rescheduleReason || "Customer requested different time",
         });
       }
       closeModal();
       await fetchFollowUps();
     } catch (err) {
-      console.warn("Backend error during follow-up action, applying optimistic local state update:", err.message);
-      setData((prev) => {
-        const next = { ...prev };
-        if (modalMode === "complete") {
-          const completedItem = {
-            ...actionTask,
-            status: "completed",
-            completionNotes: completionNotes || "Resolved successfully in offline session",
-          };
-          next.overdue = next.overdue.filter((t) => t.id !== actionTask.id);
-          next.dueToday = next.dueToday.filter((t) => t.id !== actionTask.id);
-          next.upcoming = next.upcoming.filter((t) => t.id !== actionTask.id);
-          next.completed = [completedItem, ...next.completed];
-        } else if (modalMode === "reschedule") {
-          const rescheduledItem = {
-            ...actionTask,
-            callbackAt: newCallbackAt || new Date(Date.now() + 86400000).toISOString(),
-            notes: rescheduleReason || actionTask.notes,
-          };
-          next.overdue = next.overdue.filter((t) => t.id !== actionTask.id);
-          next.dueToday = next.dueToday.filter((t) => t.id !== actionTask.id);
-          next.upcoming = [rescheduledItem, ...next.upcoming.filter((t) => t.id !== actionTask.id)];
-        }
-        next.counts = {
-          overdue: next.overdue.length,
-          dueToday: next.dueToday.length,
-          upcoming: next.upcoming.length,
-          completed: next.completed.length,
-          totalActive: next.overdue.length + next.dueToday.length + next.upcoming.length,
-        };
-        return next;
-      });
-      closeModal();
+      alert(err.message || "Failed to save changes.");
     } finally {
       setSubmittingAction(false);
     }
@@ -258,7 +161,7 @@ export default function FollowUpsPage() {
         </div>
 
         <div className="flex items-center gap-2 self-start">
-          {/* Scope Toggle */}
+          {permissions.isManager && (
           <div className="flex items-center rounded-xl bg-[#FAF6EE] border border-[rgba(71,86,87,0.18)] p-1 text-xs font-semibold shadow-xs">
             <button
               onClick={() => setScope("my")}
@@ -280,7 +183,7 @@ export default function FollowUpsPage() {
             >
               All Team Tasks
             </button>
-          </div>
+          </div>)}
 
           <button
             onClick={fetchFollowUps}
@@ -384,7 +287,7 @@ export default function FollowUpsPage() {
       </div>
 
       {/* Tasks List */}
-      {loading ? (
+      {error ? <p role="alert">{error}</p> : loading ? (
         <div className="py-24 flex flex-col items-center justify-center text-[#7e939a] gap-2">
           <Loader2 className="w-6 h-6 animate-spin text-[#D97706]" />
           <span className="text-xs">Loading follow-up tasks...</span>

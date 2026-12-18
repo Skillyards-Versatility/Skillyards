@@ -7,7 +7,9 @@ export const dynamic = "force-dynamic";
 
 export default async function EodPage() {
   const settings = await getSettings();
-  if (settings.eod_feature === false) redirect("/dashboard");
+  if (settings.eod_feature === false) {
+    return <p className="p-6">Daily reporting is disabled. Use the sidebar to open another page.</p>;
+  }
 
   const session = await getSession();
 

@@ -1,5 +1,5 @@
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 import { POST as razorpayWebhookPost } from "@/app/api/crm/webhooks/razorpay/route";
 
@@ -106,5 +106,5 @@ async function simulateWebhookHandler(req, { ctx }) {
 }
 
 export const POST = createProtectedRoute(simulateWebhookHandler, {
-  policy: canAccessCrm,
+  policy: crmReleaseHold,
 });

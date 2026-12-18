@@ -1,12 +1,14 @@
+import { canManageCalls, recordingForCall } from "@repo/db/call-recordings";
+import { createProtectedRoute } from "@/lib/middleware";
 import { s3Client } from "@/integrations/r2/r2.client";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 
-export async function GET(request) {
+async function playback(request) {
   const { searchParams } = new URL(request.url);
-  const key = searchParams.get("key");
+  const key = await recordingForCall(searchParams.get("followUpId"));
 
   if (!key) {
-    return new Response("Missing key", { status: 400 });
+    return new Response("Recording not found", { status: 404 });
   }
 
   try {
@@ -36,8 +38,8 @@ export async function GET(request) {
       headers: {
         "Content-Type": contentType,
         "Content-Length": audioBuffer.length.toString(),
-        "Accept-Ranges": "bytes",
-        "Cache-Control": "public, max-age=31536000",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (error) {
@@ -45,3 +47,7 @@ export async function GET(request) {
     return new Response("Audio file not found", { status: 404 });
   }
 }
+
+export const GET = createProtectedRoute(playback, {
+  policy: async session => ({ authorized: await canManageCalls(session) }),
+});

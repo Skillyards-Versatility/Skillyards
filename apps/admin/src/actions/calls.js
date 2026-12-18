@@ -6,11 +6,11 @@ import { getSession } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { API } from "@/lib/api";
 
-let migrated = false;
+import { canManageCalls, isRecordingKey, requestCallAudit } from "@repo/db/call-recordings";
 
 async function requireAdmin() {
   const session = await getSession();
-  if (session?.role !== "ADMIN") {
+  if (!(await canManageCalls(session, true))) {
     return { success: false, error: "Unauthorized: admin access required" };
   }
   return session;
@@ -48,7 +48,7 @@ export async function updateCall(callId, { outcome, duration, leadPhone }) {
 
     revalidatePath("/calls");
 
-    return { success: true, call: updated[0] };
+    return updated ? { success: true, call: updated } : { success: false, error: "Call not found" };
   } catch (error) {
     console.error("updateCall error:", error);
     return { success: false, error: error.message };
@@ -84,6 +84,7 @@ export async function deleteCall(callId) {
 
 export async function getBDACallCounts() {
   try {
+    if (!(await canManageCalls(await getSession()))) return [];
     const counts = await db
       .select({
         telecallerId: followUps.telecallerId,
@@ -100,21 +101,7 @@ export async function getBDACallCounts() {
 
 export async function getCalls(telecallerId = null, limit = 30, offset = 0) {
   try {
-    if (!migrated) {
-      try {
-        await db.execute(
-          sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_training BOOLEAN DEFAULT FALSE NOT NULL;`,
-        );
-        await db.execute(
-          sql`ALTER TABLE follow_ups ADD COLUMN IF NOT EXISTS is_training BOOLEAN DEFAULT FALSE NOT NULL;`,
-        );
-        migrated = true;
-        console.log("Programmatic database migrations applied successfully.");
-      } catch (migError) {
-        console.error("Migration runner failed:", migError);
-      }
-    }
-
+    if (!(await canManageCalls(await getSession()))) return [];
     let query = db
       .select({
         id: followUps.id,
@@ -152,6 +139,7 @@ export async function getCalls(telecallerId = null, limit = 30, offset = 0) {
 
 export async function refreshCall(callId) {
   try {
+    if (!(await canManageCalls(await getSession()))) return null;
     const results = await db
       .select({
         id: followUps.id,
@@ -178,7 +166,7 @@ export async function getUploadPresignedUrlAction(
 ) {
   try {
     const session = await getSession();
-    if (!session || !["ADMIN", "MANAGER"].includes(session.role)) {
+    if (!(await canManageCalls(session))) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -205,13 +193,15 @@ export async function getUploadPresignedUrlAction(
     const isTraining =
       isTrainingInput === true || (isTrainingInput === null && user.isTraining);
 
+    if (!process.env.CALL_TRACKER_SECRET) {
+      return { success: false, error: "Recording uploads are unavailable" };
+    }
     const response = await fetch(
       `${API}/api/telephony/presign?telecaller_id=${telecallerId}&to_number=${cleanPhone}&recording_ext=${ext}&is_training=${isTraining}`,
       {
         headers: {
           "x-app-secret":
-            process.env.CALL_TRACKER_SECRET ||
-            "skillyards_call_tracker_secret_default",
+            process.env.CALL_TRACKER_SECRET,
         },
       },
     );
@@ -240,7 +230,7 @@ export async function getUploadPresignedUrlAction(
 export async function finalizeCallUploadAction(payload) {
   try {
     const session = await getSession();
-    if (!session || !["ADMIN", "MANAGER"].includes(session.role)) {
+    if (!(await canManageCalls(session))) {
       return { success: false, error: "Unauthorized" };
     }
 
@@ -255,6 +245,7 @@ export async function finalizeCallUploadAction(payload) {
       recordingKey,
     } = payload;
 
+    if (!isRecordingKey(recordingKey, telecallerId)) return { success: false, error: "Invalid recording" };
     if (!phone) {
       return { success: false, error: "Missing phone number in payload." };
     }
@@ -279,18 +270,10 @@ export async function finalizeCallUploadAction(payload) {
 
     // Trigger AI Audit service
     if (inserted.outcome === "reached") {
-      const aiServiceUrl =
-        process.env.AI_SERVICE_URL || "http://localhost:3005";
-      fetch(`${aiServiceUrl}/api/audit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          followUpId: inserted.id,
-          recordingUrl: recordingKey,
-        }),
-      }).catch((err) =>
-        console.error("AI service trigger failed for custom recording:", err),
-      );
+      if (!await requestCallAudit(inserted.id)) {
+        inserted.aiStatus = "failed";
+        await db.update(followUps).set({ aiStatus: "failed" }).where(eq(followUps.id, inserted.id));
+      }
     }
 
     revalidatePath("/calls");

@@ -1,3 +1,6 @@
+import { reserveOwner } from "./crm.ownership";
+import { db, leads } from "@repo/db";
+import { eq } from "drizzle-orm";
 import {
   findLeads,
   findLeadById,
@@ -6,20 +9,19 @@ import {
   recordAuditEvent,
   findEnquiriesForLead,
   findAuditEventsForLead,
-  findCallLogsForPhone,
+  findCallLogsForLead,
   insertCallLogRecord,
   findAssignableStaff,
 } from "./crm.lead.repository";
 import { normalizePhone, normalizeEmail } from "@/utils/normalization";
 
-const VALID_STATUSES = [
+export const VALID_STATUSES = [
   "new",
   "contacted",
   "follow_up",
   "counselling_scheduled",
   "counselled",
   "qualified",
-  "converted",
   "cold",
   "lost",
 ];
@@ -52,37 +54,17 @@ export async function getLeadsService({ query = {}, userScope = {} }) {
   };
 }
 
-export async function getLeadByIdService(id) {
-  const lead = await findLeadById(id);
+export async function getLeadByIdService(id, scope) {
+  const lead = await findLeadById(id, db, scope.scopedToUser ? scope.userId : undefined);
   if (!lead) {
     throw new Error("Lead not found");
   }
 
-  // Fetch linked enquiries
-  const linkedEnquiries = await findEnquiriesForLead({
-    leadId: lead.id,
-    normalizedPhone: lead.normalizedPhone,
-    normalizedEmail: lead.normalizedEmail,
-  });
-
-  // Fetch audit history
+  const linkedEnquiries = await findEnquiriesForLead(lead.id);
   const auditEvents = await findAuditEventsForLead(lead.id);
-
-  // Fetch call logs
-  const callLogs = lead.normalizedPhone
-    ? await findCallLogsForPhone(lead.normalizedPhone)
-    : [];
-
-  // Fetch counselling sessions
-  let counsellingSessions = [];
-  try {
-    const { findCounsellingSessionsForPhone } = await import("./crm.counselling.repository");
-    if (lead.normalizedPhone) {
-      counsellingSessions = await findCounsellingSessionsForPhone(lead.normalizedPhone);
-    }
-  } catch (err) {
-    console.error("Failed to load counselling sessions for lead:", err);
-  }
+  const callLogs = lead.callsLinked ? await findCallLogsForLead(lead.id) : [];
+  const { findCounsellingSessionsForLead } = await import("./crm.counselling.repository");
+  const counsellingSessions = lead.counsellingLinked ? await findCounsellingSessionsForLead(lead.id) : [];
 
   // Build unified chronological timeline
   const timeline = [];
@@ -200,58 +182,70 @@ export async function getLeadByIdService(id) {
   };
 }
 
-export async function logLeadCallService(leadId, callData, telecallerId, requestId) {
-  const lead = await findLeadById(leadId);
-  if (!lead) {
-    throw new Error("Lead not found");
-  }
+export async function logLeadCallService(leadId, callData, telecallerId, requestId, ownerId) {
+  return db.transaction(async (tx) => {
+    await tx.select({ id: leads.id }).from(leads).where(eq(leads.id, leadId)).for("update");
+    const lead = await findLeadById(leadId, tx, ownerId);
+    if (!lead) {
+      throw new Error("Lead not found");
+    }
 
-  const { outcome = "reached", duration = 60, notes = "", callbackAt } = callData;
+    const { outcome = "reached", duration = 60, notes = "", callbackAt } = callData;
 
-  const phone = lead.normalizedPhone || "UNKNOWN";
+    if (!lead.normalizedPhone) throw new Error("A phone number is required to log a call");
+    if (!Number.isInteger(duration) || duration < 0) throw new Error("Invalid call duration");
+    if (!["reached", "not_reached", "interested", "not_interested", "busy", "switched_off", "callback_requested"].includes(outcome)) {
+      throw new Error("Invalid call outcome");
+    }
+    if (outcome === "callback_requested" && !callbackAt) throw new Error("Callback time required");
+    if (callbackAt && (!/(Z|[+-]\d{2}:\d{2})$/.test(callbackAt) || !Number.isFinite(Date.parse(callbackAt)))) {
+      throw new Error("Callback time requires an explicit time zone");
+    }
 
-  const callRecord = await insertCallLogRecord({
-    leadPhone: phone,
-    telecallerId,
-    duration,
-    outcome,
-    notes,
-    callbackAt,
-  });
-
-  // Optionally advance status if lead was new
-  let newStatus = undefined;
-  if (outcome === "callback_requested") {
-    newStatus = "follow_up";
-  } else if (lead.status === "new") {
-    newStatus = "contacted";
-  }
-
-  if (newStatus && newStatus !== lead.status) {
-    await updateLead(leadId, { status: newStatus });
-  }
-
-  await recordAuditEvent({
-    actorUserId: telecallerId,
-    action: "CALL_LOGGED",
-    entityType: "lead",
-    entityId: leadId,
-    reason: notes || `Call outcome: ${outcome}`,
-    afterSnapshot: {
-      callId: callRecord.id,
-      outcome,
+    const callRecord = await insertCallLogRecord({
+      leadId,
+      leadPhone: lead.normalizedPhone,
+      telecallerId,
       duration,
+      outcome,
       notes,
       callbackAt,
-      newStatus,
-    },
-    requestId,
-  });
+    }, tx);
 
-  return {
-    call: callRecord,
-    updatedStatus: newStatus || lead.status,
-  };
+    // Optionally advance status if lead was new
+    let newStatus = undefined;
+    if (outcome === "callback_requested" && !["converted", "lost"].includes(lead.status)) {
+      newStatus = "follow_up";
+    } else if (lead.status === "new" && ["reached", "interested", "not_interested"].includes(outcome)) {
+      newStatus = "contacted";
+    }
+
+    if (newStatus && newStatus !== lead.status) {
+      await updateLead(leadId, { status: newStatus }, tx);
+    }
+
+    await recordAuditEvent({
+      actorUserId: telecallerId,
+      action: "CALL_LOGGED",
+      entityType: "lead",
+      entityId: leadId,
+      reason: notes || `Call outcome: ${outcome}`,
+      afterSnapshot: {
+        callId: callRecord.id,
+        outcome,
+        duration,
+        notes,
+        callbackAt,
+        newStatus,
+      },
+      requestId,
+    }, tx);
+
+    return {
+      call: callRecord,
+      updatedStatus: newStatus || lead.status,
+    };
+  });
 }
 
 export async function getAssignableStaffService() {
@@ -259,81 +253,96 @@ export async function getAssignableStaffService() {
 }
 
 export async function createLeadService(payload, actorUserId, requestId) {
-  const fullName = payload.fullName?.trim() || payload.name?.trim();
-  if (!fullName) {
-    throw new Error("Lead full name is required");
-  }
+  return db.transaction(async (tx) => {
+    const fullName = payload.fullName?.trim() || payload.name?.trim();
+    if (!fullName) {
+      throw new Error("Lead full name is required");
+    }
 
-  const normalizedPhone = normalizePhone(payload.phone || payload.normalizedPhone);
-  const normalizedEmail = normalizeEmail(payload.email || payload.normalizedEmail);
+    const normalizedPhone = normalizePhone(payload.phone || payload.normalizedPhone);
+    const normalizedEmail = normalizeEmail(payload.email || payload.normalizedEmail);
 
-  if (!normalizedPhone && !normalizedEmail) {
-    throw new Error("At least one valid phone or email is required");
-  }
+    if (!normalizedPhone && !normalizedEmail) {
+      throw new Error("At least one valid phone or email is required");
+    }
 
-  const created = await insertLead({
-    fullName,
-    normalizedPhone,
-    normalizedEmail,
-    status: payload.status || "new",
-    assignedToUserId: payload.assignedToUserId || null,
-    assignedTeamId: payload.assignedTeamId || null,
+    if (payload.status && !VALID_STATUSES.includes(payload.status)) throw new Error("Invalid lead status");
+    if (payload.assignedToUserId) await reserveOwner(tx, payload.assignedToUserId, [{
+      assignedTeamId: payload.assignedTeamId, status: payload.status || "new",
+    }]);
+    const created = await insertLead({
+      enquiryCourse: payload.enquiryCourse || null,
+      fullName,
+      normalizedPhone,
+      normalizedEmail,
+      status: payload.status || "new",
+      assignedToUserId: payload.assignedToUserId || null,
+      assignedTeamId: payload.assignedTeamId || null,
+    }, tx);
+
+    await recordAuditEvent({
+      actorUserId,
+      action: "LEAD_CREATED",
+      entityType: "lead",
+      entityId: created.id,
+      afterSnapshot: created,
+      requestId,
+    }, tx);
+
+    return created;
   });
-
-  await recordAuditEvent({
-    actorUserId,
-    action: "LEAD_CREATED",
-    entityType: "lead",
-    entityId: created.id,
-    afterSnapshot: created,
-    requestId,
-  });
-
-  return created;
 }
 
 export async function updateLeadService(id, payload, actorUserId, requestId) {
-  const existing = await findLeadById(id);
-  if (!existing) {
-    throw new Error("Lead not found");
-  }
-
-  const updates = {};
-
-  if (payload.fullName) {
-    updates.fullName = payload.fullName.trim();
-  }
-  if (payload.phone) {
-    updates.normalizedPhone = normalizePhone(payload.phone);
-  }
-  if (payload.email) {
-    updates.normalizedEmail = normalizeEmail(payload.email);
-  }
-  if (payload.status) {
-    if (!VALID_STATUSES.includes(payload.status)) {
-      throw new Error(`Invalid status: ${payload.status}`);
+  return db.transaction(async (tx) => {
+    await tx.select({ id: leads.id }).from(leads).where(eq(leads.id, id)).for("update");
+    const existing = await findLeadById(id, tx);
+    if (!existing) {
+      throw new Error("Lead not found");
     }
-    updates.status = payload.status;
-  }
-  if (payload.assignedToUserId !== undefined) {
-    updates.assignedToUserId = payload.assignedToUserId;
-  }
-  if (payload.assignedTeamId !== undefined) {
-    updates.assignedTeamId = payload.assignedTeamId;
-  }
 
-  const updated = await updateLead(id, updates);
+    if (existing.status === "converted") throw new Error("Enrolment is managed in Admin");
+    const updates = {};
 
-  await recordAuditEvent({
-    actorUserId,
-    action: payload.status && payload.status !== existing.status ? "LEAD_STATUS_CHANGED" : "LEAD_UPDATED",
-    entityType: "lead",
-    entityId: id,
-    reason: payload.reason || "Manual update from CRM",
-    beforeSnapshot: existing,
-    afterSnapshot: updated,
-    requestId,
+    if (payload.fullName) {
+      updates.fullName = payload.fullName.trim();
+    }
+    if (payload.phone) {
+      updates.normalizedPhone = normalizePhone(payload.phone);
+    }
+    if (payload.email) {
+      updates.normalizedEmail = normalizeEmail(payload.email);
+    }
+    if (payload.status) {
+      if (!VALID_STATUSES.includes(payload.status)) {
+        throw new Error(`Invalid status: ${payload.status}`);
+      }
+      updates.status = payload.status;
+    }
+    if (payload.assignedToUserId !== undefined) {
+      updates.assignedToUserId = payload.assignedToUserId;
+    }
+    if (payload.assignedTeamId !== undefined) {
+      updates.assignedTeamId = payload.assignedTeamId;
+    }
+
+    const ownerId = updates.assignedToUserId === undefined ? existing.assignedToUserId : updates.assignedToUserId;
+    if (ownerId && (payload.assignedToUserId !== undefined || payload.assignedTeamId !== undefined)) {
+      await reserveOwner(tx, ownerId, [{ ...existing, ...updates, assignedToUserId: existing.assignedToUserId }]);
+    }
+    const updated = await updateLead(id, updates, tx);
+
+    await recordAuditEvent({
+      actorUserId,
+      action: payload.status && payload.status !== existing.status ? "LEAD_STATUS_CHANGED" : "LEAD_UPDATED",
+      entityType: "lead",
+      entityId: id,
+      reason: payload.reason || "Manual update from CRM",
+      beforeSnapshot: existing,
+      afterSnapshot: updated,
+      requestId,
+    }, tx);
+
+    return updated;
   });
-
-  return updated;
 }

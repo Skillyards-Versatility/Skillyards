@@ -1,7 +1,7 @@
 import { db } from "@repo/db";
 import { crmAuditEvents } from "@repo/db/schema";
 import { createProtectedRoute } from "@/lib/middleware";
-import { canAccessCrm } from "@/modules/crm/crm.permissions";
+import { crmReleaseHold } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
 import { runtimeCampaigns } from "../route";
 
@@ -110,5 +110,5 @@ async function patchCampaignHandler(req, { ctx, params }) {
   }
 }
 
-export const GET = createProtectedRoute(canAccessCrm, getCampaignHandler);
-export const PATCH = createProtectedRoute(canAccessCrm, patchCampaignHandler);
+export const GET = createProtectedRoute(crmReleaseHold, getCampaignHandler);
+export const PATCH = createProtectedRoute(crmReleaseHold, patchCampaignHandler);
