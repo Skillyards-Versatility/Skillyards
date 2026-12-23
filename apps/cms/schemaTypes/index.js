@@ -8,6 +8,8 @@ import teamMember from './teamMember'
 import testQuestion from './testQuestion'
 import galleryImage from './galleryImage'
 import siteSettings from './siteSettings'
+import programInfo from './programInfo'
+import placementOutcome from './placementOutcome'
 
 export const schemaTypes = [
   post,
@@ -20,4 +22,6 @@ export const schemaTypes = [
   testQuestion,
   galleryImage,
   siteSettings,
+  programInfo,
+  placementOutcome,
 ]

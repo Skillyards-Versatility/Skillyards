@@ -44,8 +44,23 @@ const facts = [
   },
 ];
 
-export function DGMProgramAtGlance() {
+export function DGMProgramAtGlance({ programInfo = null }) {
   const [showAll, setShowAll] = useState(false);
+
+  const resolvedFacts = facts.map((fact) => {
+    if (!programInfo) return fact;
+    if (fact.label === "Duration" && programInfo.duration)
+      return { ...fact, value: programInfo.duration };
+    if (fact.label === "Fee" && programInfo.monthlyFee)
+      return { ...fact, value: programInfo.monthlyFee };
+    if (fact.label === "Full Program Fee" && programInfo.fullFee)
+      return { ...fact, value: programInfo.fullFee };
+    if (fact.label === "Batch Size" && programInfo.seatsInfo)
+      return { ...fact, value: programInfo.seatsInfo };
+    if (fact.label === "Next Batch" && programInfo.nextBatch)
+      return { ...fact, value: programInfo.nextBatch };
+    return fact;
+  });
 
   return (
     <section className="bg-background py-16">
@@ -74,7 +89,7 @@ export function DGMProgramAtGlance() {
           viewport={{ once: true }}
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
         >
-          {facts.map((fact, i) => {
+          {resolvedFacts.map((fact, i) => {
             const Icon = fact.icon;
             return (
               <motion.div

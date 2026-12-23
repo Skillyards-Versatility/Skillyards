@@ -33,7 +33,17 @@ const alumni = [
   },
 ];
 
-export default function PlacementOutcomes() {
+const defaultStats = [
+  { value: "Dedicated", label: "Placement Support" },
+  { value: "₹4.5 LPA", label: "Average Starting Package" },
+  { value: "180+", label: "Hiring Partners" },
+  { value: "1200+", label: "Students Placed" },
+];
+
+export default function PlacementOutcomes({ outcome = null }) {
+  const statsList = outcome?.stats?.length ? outcome.stats : defaultStats;
+  const alumniList = outcome?.alumni?.length ? outcome.alumni : alumni;
+
   return (
     <section className="bg-card/20 py-20">
       <div className="mx-auto max-w-7xl px-6">
@@ -56,12 +66,7 @@ export default function PlacementOutcomes() {
 
         {/* Stats row */}
         <div className="mb-14 grid grid-cols-2 gap-6 rounded-3xl border border-border bg-card p-8 shadow-sm sm:grid-cols-4">
-          {[
-            { value: "Dedicated", label: "Placement Support" },
-            { value: "₹4.5 LPA", label: "Average Starting Package" },
-            { value: "180+", label: "Hiring Partners" },
-            { value: "1200+", label: "Students Placed" },
-          ].map((s, i) => (
+          {statsList.map((s, i) => (
             <motion.div
               key={i}
               initial={{ opacity: 0, y: 8 }}
@@ -78,7 +83,7 @@ export default function PlacementOutcomes() {
 
         {/* Alumni stories */}
         <div className="mb-14 grid gap-6 sm:grid-cols-3">
-          {alumni.map((a, i) => (
+          {alumniList.map((a, i) => (
             <motion.div
               key={i}
               initial={{ opacity: 0, y: 16 }}

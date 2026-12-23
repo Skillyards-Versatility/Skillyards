@@ -18,6 +18,7 @@ import { getPageFaqs } from "@/lib/seo/getFaqs";
 import { getWebPageSchema } from "@/lib/seo/schema/webPageSchema";
 import { absoluteUrl } from "@/lib/seo/core/url";
 import { getTeamMembersByGroup } from "@/lib/sanity/getTeamMembers";
+import { getProgramInfoMap } from "@/lib/sanity/getProgramData";
 
 export async function generateMetadata() {
   const ogImages = await getAllOgImages();
@@ -35,12 +36,15 @@ export async function generateMetadata() {
 export default async function FullStackPage() {
   const course = courses.fullstack;
   const courseSchema = getCourseSchema(course);
-  const faqs = await getPageFaqs("fullstack", 8);
+  const [faqs, fsdEducators, programInfoMap] = await Promise.all([
+    getPageFaqs("fullstack", 8),
+    getTeamMembersByGroup("fsdEducators"),
+    getProgramInfoMap(),
+  ]);
   const faqSchema = getFAQSchema(
     faqs,
     absoluteUrl("/full-stack-web-development-training-in-agra"),
   );
-  const fsdEducators = await getTeamMembersByGroup("fsdEducators");
 
   const breadcrumbSchema = getBreadcrumbSchema([
     { name: "Home", url: "/" },
@@ -70,7 +74,11 @@ export default async function FullStackPage() {
     <>
       <JsonLd data={combinedSchema} id="fullstack-schema" />
       <div className="w-full overflow-x-hidden">
-        <FSDLandingPage faqs={faqs} fsdEducators={fsdEducators} />
+        <FSDLandingPage
+          faqs={faqs}
+          fsdEducators={fsdEducators}
+          programInfo={programInfoMap?.fullstack || null}
+        />
       </div>
     </>
   );

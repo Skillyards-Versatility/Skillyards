@@ -28,7 +28,28 @@ const schedule = [
   },
 ];
 
-export function FSDDayInTheLife() {
+export function FSDDayInTheLife({ programInfo = null }) {
+  const fullFee = programInfo?.fullFee || "₹50,000";
+  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹5k/month";
+
+  const resolvedSchedule = [
+    {
+      time: fullFee,
+      icon: Wallet,
+      title: "Full program fee",
+      desc: `The Full-Stack Web Development OJT program fee is ${fullFee}.`,
+      color: "bg-primary",
+    },
+    {
+      time: monthlyFee,
+      icon: CreditCard,
+      title: "Installment options",
+      desc: `EMI and installment options are available with plans ${monthlyFee.toLowerCase()}.`,
+      color: "bg-cyan-500",
+    },
+    schedule[2],
+  ];
+
   return (
     <section className="bg-background py-20">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
@@ -47,14 +68,14 @@ export function FSDDayInTheLife() {
             <span className="italic text-primary">Course Fee</span>
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            The Full-Stack Web Development OJT program fee is ₹50,000.
-            EMI/installment options are available, with plans starting from
-            ₹5k/month.
+            The Full-Stack Web Development OJT program fee is {fullFee}.
+            EMI/installment options are available, with plans{" "}
+            {monthlyFee.toLowerCase()}.
           </p>
         </div>
 
         <div className="grid gap-5 md:grid-cols-3">
-          {schedule.map((item, i) => {
+          {resolvedSchedule.map((item, i) => {
             const Icon = item.icon;
             return (
               <motion.div

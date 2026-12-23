@@ -227,3 +227,33 @@ export const TEAM_MEMBERS_WITH_IMAGES_QUERY = `
   noindex
 }
 `;
+
+export const PROGRAM_INFOS_QUERY = `
+*[_type == "programInfo"]{
+  programKey,
+  duration,
+  monthlyFee,
+  fullFee,
+  emiNote,
+  nextBatch,
+  seatsInfo
+}
+`;
+
+export const PLACEMENT_OUTCOMES_QUERY = `
+*[_type == "placementOutcome"]{
+  key,
+  stats[]{
+    value,
+    label
+  },
+  alumni[]{
+    name,
+    background,
+    role,
+    company,
+    package,
+    quote
+  }
+}
+`;

@@ -235,7 +235,22 @@ function ProgramSection({
   );
 }
 
-export default function ProgramCards() {
+export default function ProgramCards({ programInfoMap = {} }) {
+  const mergeProgramInfo = (list) =>
+    list.map((prog) => {
+      const cms = programInfoMap?.[prog.id];
+      if (!cms) return prog;
+      return {
+        ...prog,
+        duration: cms.duration || prog.duration,
+        fee: cms.monthlyFee || prog.fee,
+        emiNote: cms.emiNote || prog.emiNote,
+      };
+    });
+
+  const resolvedOjdPrograms = mergeProgramInfo(ojdPrograms);
+  const resolvedOjtPrograms = mergeProgramInfo(ojtPrograms);
+
   return (
     <section className="bg-background py-16 lg:py-24 overflow-hidden relative border-b border-border/30">
       <div className="mx-auto max-w-5xl px-6">
@@ -263,7 +278,7 @@ export default function ProgramCards() {
           desc="Designed for 12th-pass students who want a UGC-recognized degree pathway combined with intense, practical career-focused IT and business specializations."
           ctaText="Explore On Job Degree"
           ctaHref="/programs/on-job-degree"
-          programs={ojdPrograms}
+          programs={resolvedOjdPrograms}
         />
 
         {/* 2. On Job Training (OJT) Section */}
@@ -273,7 +288,7 @@ export default function ProgramCards() {
           desc="Designed for graduates and college students who want fast-tracked, job-skill focused classroom training to launch or transition their career in technology or marketing."
           ctaText="Explore On Job Training"
           ctaHref="/programs/on-job-training"
-          programs={ojtPrograms}
+          programs={resolvedOjtPrograms}
         />
       </div>
 

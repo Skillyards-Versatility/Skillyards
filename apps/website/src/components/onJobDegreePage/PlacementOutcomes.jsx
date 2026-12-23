@@ -96,7 +96,9 @@ const supportItems = [
   },
 ];
 
-export default function PlacementOutcomes() {
+export default function PlacementOutcomes({ outcome = null }) {
+  const statsList = outcome?.stats?.length ? outcome.stats : trustStats;
+
   return (
     <section className="bg-card/20 py-20">
       <div className="mx-auto max-w-5xl px-6">
@@ -122,7 +124,7 @@ export default function PlacementOutcomes() {
           viewport={{ once: true }}
           className="mb-14 grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-card shadow-sm"
         >
-          {trustStats.map((stat) => (
+          {statsList.map((stat) => (
             <div key={stat.label} className="px-6 py-5 text-center">
               <p className="text-2xl font-extrabold text-primary sm:text-3xl">
                 {stat.value}

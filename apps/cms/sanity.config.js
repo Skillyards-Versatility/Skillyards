@@ -3,6 +3,7 @@ import {structureTool} from 'sanity/structure'
 import {visionTool} from '@sanity/vision'
 import {schemaTypes} from './schemaTypes'
 import {codeInput} from '@sanity/code-input'
+import {BulkFaqImporter} from './tools/BulkFaqImporter'
 
 const singleton = (S, typeName, title, documentId) =>
   S.listItem()
@@ -35,6 +36,14 @@ export default defineConfig({
   schema: {
     types: schemaTypes,
   },
+
+  tools: [
+    {
+      name: 'bulk-faq-importer',
+      title: 'Bulk FAQ Importer',
+      component: BulkFaqImporter,
+    },
+  ],
 
   vite: (config) => {
     config.resolve = {

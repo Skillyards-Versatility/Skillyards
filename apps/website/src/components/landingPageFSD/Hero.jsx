@@ -5,7 +5,10 @@ import { Star } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { FSDPrimaryDemoCTA } from "./PrimaryDemoCTA";
 
-export function FSDHero() {
+export function FSDHero({ programInfo = null }) {
+  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹5k/month";
+  const seatsInfo = programInfo?.seatsInfo || "Max 20 students per batch";
+
   return (
     <section className="relative w-full overflow-hidden bg-background pb-16 pt-24 md:py-24 lg:py-32">
       <div className="pointer-events-none absolute inset-0">
@@ -67,8 +70,8 @@ export function FSDHero() {
           transition={{ delay: 0.35 }}
           className="mx-auto mt-6 max-w-3xl text-sm font-semibold leading-relaxed text-foreground/80"
         >
-          Offline training in Agra • AI-integrated curriculum • Max 20 students
-          per batch • Starting from ₹5k/month
+          Offline training in Agra • AI-integrated curriculum • {seatsInfo} •{" "}
+          {monthlyFee}
         </motion.p>
       </div>
     </section>

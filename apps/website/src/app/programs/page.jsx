@@ -17,6 +17,7 @@ import { getPageFaqs } from "@/lib/seo/getFaqs";
 import { absoluteUrl } from "@/lib/seo/core/url";
 import { sanityClient } from "@/lib/sanity/client";
 import { BATCHES_QUERY } from "@/lib/sanity/queries";
+import { getProgramInfoMap } from "@/lib/sanity/getProgramData";
 
 export const revalidate = 86400;
 
@@ -44,8 +45,11 @@ export async function generateMetadata() {
 }
 
 export default async function ProgramsPage() {
-  const batches = await sanityClient.fetch(BATCHES_QUERY);
-  const faqs = await getPageFaqs("general", 5);
+  const [batches, faqs, programInfoMap] = await Promise.all([
+    sanityClient.fetch(BATCHES_QUERY),
+    getPageFaqs("general", 5),
+    getProgramInfoMap(),
+  ]);
 
   const collectionSchema = getCollectionPageSchema({
     url: "/programs",
@@ -71,7 +75,7 @@ export default async function ProgramsPage() {
       <ProgramsHero />
       <ComparisonTable />
       <GoogleTrustProof />
-      <ProgramCards />
+      <ProgramCards programInfoMap={programInfoMap} />
       <AdmissionProcess />
       <BatchFeeInfo batches={batches} />
       <ProgramsFAQ faqs={faqs} highlightText="SkillYards Programs" />

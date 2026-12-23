@@ -5,7 +5,10 @@ import { Star } from "lucide-react";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import { DGMPrimaryDemoCTA } from "./PrimaryDemoCTA";
 
-export function DGMHero() {
+export function DGMHero({ programInfo = null }) {
+  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹5.5k/month";
+  const seatsInfo = programInfo?.seatsInfo || "Max 20 students per batch";
+
   return (
     <section className="relative w-full overflow-hidden bg-background pt-22 pb-14 md:py-24 lg:py-32">
       <div className="pointer-events-none absolute inset-0">
@@ -75,9 +78,9 @@ export function DGMHero() {
             <span className="text-primary">•</span>
             <span>AI-integrated curriculum</span>
             <span className="text-primary">•</span>
-            <span>Max 20 students per batch</span>
+            <span>{seatsInfo}</span>
             <span className="text-primary">•</span>
-            <span>Starting from ₹5.5k/month</span>
+            <span>{monthlyFee}</span>
           </div>
         </motion.div>
       </div>

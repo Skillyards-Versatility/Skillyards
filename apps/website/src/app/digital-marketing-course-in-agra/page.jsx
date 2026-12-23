@@ -18,6 +18,7 @@ import { getPageFaqs } from "@/lib/seo/getFaqs";
 import { getWebPageSchema } from "@/lib/seo/schema/webPageSchema";
 import { absoluteUrl } from "@/lib/seo/core/url";
 import { getTeamMembersByGroup } from "@/lib/sanity/getTeamMembers";
+import { getProgramInfoMap } from "@/lib/sanity/getProgramData";
 
 export async function generateMetadata() {
   const ogImages = await getAllOgImages();
@@ -35,12 +36,15 @@ export async function generateMetadata() {
 export default async function DigitalMarketingPage() {
   const course = courses.digitalmarketing;
   const courseSchema = getCourseSchema(course);
-  const faqs = await getPageFaqs("digitalmarketing", 8);
+  const [faqs, dgmEducators, programInfoMap] = await Promise.all([
+    getPageFaqs("digitalmarketing", 8),
+    getTeamMembersByGroup("dgmEducators"),
+    getProgramInfoMap(),
+  ]);
   const faqSchema = getFAQSchema(
     faqs,
     absoluteUrl("/digital-marketing-course-in-agra"),
   );
-  const dgmEducators = await getTeamMembersByGroup("dgmEducators");
 
   const breadcrumbSchema = getBreadcrumbSchema([
     { name: "Home", url: "/" },
@@ -70,7 +74,11 @@ export default async function DigitalMarketingPage() {
     <>
       <JsonLd data={combinedSchema} id="digital-marketing-schema" />
       <div className="w-full overflow-x-hidden">
-        <DGMLandingPage faqs={faqs} dgmEducators={dgmEducators} />
+        <DGMLandingPage
+          faqs={faqs}
+          dgmEducators={dgmEducators}
+          programInfo={programInfoMap?.digitalmarketing || null}
+        />
       </div>
     </>
   );

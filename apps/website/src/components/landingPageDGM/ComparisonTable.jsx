@@ -4,7 +4,10 @@ import { motion } from "framer-motion";
 import { CreditCard, IndianRupee, Wallet } from "lucide-react";
 import { DGMPrimaryDemoCTA } from "./PrimaryDemoCTA";
 
-export function DGMComparisonTable() {
+export function DGMComparisonTable({ programInfo = null }) {
+  const fullFee = programInfo?.fullFee || "₹35,000";
+  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹5.5k/month";
+
   return (
     <section className="bg-background py-16 sm:py-20">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
@@ -23,8 +26,8 @@ export function DGMComparisonTable() {
             <span className="italic text-primary">Course Fee</span>
           </h2>
           <p className="mx-auto mt-4 max-w-3xl text-sm text-muted-foreground sm:text-base">
-            The Digital Marketing OJT program fee is ₹35,000. EMI/installment
-            options are available, with plans starting from ₹5.5k/month.
+            The Digital Marketing OJT program fee is {fullFee}. EMI/installment
+            options are available, with plans {monthlyFee.toLowerCase()}.
           </p>
         </div>
 
@@ -43,7 +46,7 @@ export function DGMComparisonTable() {
                 Full Program Fee
               </p>
               <p className="mt-2 text-2xl font-extrabold text-foreground sm:text-3xl">
-                ₹35,000
+                {fullFee}
               </p>
             </div>
             <div className="rounded-2xl bg-secondary/10 p-5 sm:p-6">
@@ -54,7 +57,7 @@ export function DGMComparisonTable() {
                 Installment Option
               </p>
               <p className="mt-2 text-2xl font-extrabold leading-tight text-foreground sm:text-3xl">
-                Starting from ₹5.5k/month
+                {monthlyFee}
               </p>
             </div>
           </div>
