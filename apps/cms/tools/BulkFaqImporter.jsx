@@ -76,6 +76,27 @@ export function BulkFaqImporter() {
   const [rawInput, setRawInput] = useState('')
   const [status, setStatus] = useState(null)
   const [importing, setImporting] = useState(false)
+  const [categoryFaqs, setCategoryFaqs] = useState([])
+  const [selectedIds, setSelectedIds] = useState([])
+  const [deleting, setDeleting] = useState(false)
+
+  const loadCategoryFaqs = (catId) => {
+    if (!catId) {
+      setCategoryFaqs([])
+      setSelectedIds([])
+      return
+    }
+    client
+      .fetch(
+        `*[_type == "faq" && category._ref == $catId] | order(order asc){ _id, question, order, isActive }`,
+        {catId},
+      )
+      .then((docs) => {
+        setCategoryFaqs(docs || [])
+        setSelectedIds([])
+      })
+      .catch((err) => setStatus({type: 'error', text: err.message}))
+  }
 
   useEffect(() => {
     client
@@ -88,6 +109,10 @@ export function BulkFaqImporter() {
       })
       .catch((err) => setStatus({type: 'error', text: err.message}))
   }, [client])
+
+  useEffect(() => {
+    loadCategoryFaqs(selectedCatId)
+  }, [selectedCatId])
 
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0]
@@ -180,10 +205,50 @@ export function BulkFaqImporter() {
         type: 'success',
         text: `Imported ${validDocs.length} FAQs into "${cat?.title}".`,
       })
+      loadCategoryFaqs(selectedCatId)
     } catch (err) {
       setStatus({type: 'error', text: `Import failed: ${err.message}`})
     } finally {
       setImporting(false)
+    }
+  }
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === categoryFaqs.length) {
+      setSelectedIds([])
+    } else {
+      setSelectedIds(categoryFaqs.map((f) => f._id))
+    }
+  }
+
+  const toggleOne = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    )
+  }
+
+  const handleBulkDelete = async () => {
+    if (!selectedIds.length) return
+    if (!window.confirm(`Permanently delete ${selectedIds.length} selected FAQ(s)?`)) {
+      return
+    }
+    setDeleting(true)
+    setStatus(null)
+    try {
+      const tx = client.transaction()
+      for (const id of selectedIds) {
+        tx.delete(id)
+      }
+      await tx.commit()
+      setStatus({
+        type: 'success',
+        text: `Deleted ${selectedIds.length} FAQ(s).`,
+      })
+      loadCategoryFaqs(selectedCatId)
+    } catch (err) {
+      setStatus({type: 'error', text: `Delete failed: ${err.message}`})
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -280,6 +345,84 @@ export function BulkFaqImporter() {
       >
         {importing ? 'Importing...' : 'Import FAQs'}
       </button>
+
+      <hr style={{margin: '36px 0', borderColor: '#333'}} />
+
+      <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12}}>
+        <h2 style={{fontSize: 18, fontWeight: 700, margin: 0}}>
+          Existing FAQs in Category ({categoryFaqs.length})
+        </h2>
+        <div style={{display: 'flex', gap: 10}}>
+          {categoryFaqs.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleSelectAll}
+              style={{
+                padding: '7px 12px',
+                borderRadius: 6,
+                border: '1px solid #555',
+                background: 'transparent',
+                color: 'inherit',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {selectedIds.length === categoryFaqs.length ? 'Deselect All' : 'Select All'}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={deleting || selectedIds.length === 0}
+            onClick={handleBulkDelete}
+            style={{
+              padding: '7px 14px',
+              borderRadius: 6,
+              border: 'none',
+              background: '#dc2626',
+              color: '#fff',
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: deleting || selectedIds.length === 0 ? 'not-allowed' : 'pointer',
+              opacity: deleting || selectedIds.length === 0 ? 0.5 : 1,
+            }}
+          >
+            {deleting ? 'Deleting...' : `Delete Selected (${selectedIds.length})`}
+          </button>
+        </div>
+      </div>
+
+      {categoryFaqs.length === 0 ? (
+        <p style={{fontSize: 13, opacity: 0.65}}>No FAQs in this category.</p>
+      ) : (
+        <div style={{border: '1px solid #333', borderRadius: 8, overflow: 'hidden'}}>
+          {categoryFaqs.map((faq) => (
+            <label
+              key={faq._id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '10px 12px',
+                borderBottom: '1px solid #2a2a2a',
+                cursor: 'pointer',
+                fontSize: 13,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(faq._id)}
+                onChange={() => toggleOne(faq._id)}
+              />
+              <span style={{opacity: 0.6, minWidth: 28}}>#{faq.order ?? 0}</span>
+              <span style={{flex: 1}}>{faq.question}</span>
+              <span style={{fontSize: 11, opacity: 0.6}}>
+                {faq.isActive === false ? 'Inactive' : 'Active'}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
