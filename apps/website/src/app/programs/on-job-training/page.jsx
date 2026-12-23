@@ -13,6 +13,7 @@ import { getCollectionPageSchema } from "@/lib/seo/schema/webPageSchema";
 import { getBreadcrumbSchema } from "@/lib/seo/schema/breadcrumbSchema";
 import { getFAQSchema } from "@/lib/seo/schema/faqSchema";
 import { getPageFaqs } from "@/lib/seo/getFaqs";
+import { getProgramInfoMap } from "@/lib/sanity/getProgramData";
 import { absoluteUrl } from "@/lib/seo/core/url";
 import ProgramsFAQ from "@/components/programspage/ProgramsFAQ";
 
@@ -54,7 +55,10 @@ export async function generateMetadata() {
 }
 
 export default async function OnJobTrainingPage() {
-  const faqs = await getPageFaqs("ojt", 7);
+  const [faqs, programInfoMap] = await Promise.all([
+    getPageFaqs("ojt", 7),
+    getProgramInfoMap(),
+  ]);
   const collectionSchema = getCollectionPageSchema({
     url: "/programs/on-job-training",
     name: "AI-Integrated On-Job Training Courses in Agra | SkillYards",
@@ -82,7 +86,7 @@ export default async function OnJobTrainingPage() {
       <OnJobTrainingHero />
       <WhyOnJobTraining />
       <OnJobTrainingComparisonTable />
-      <OnJobTrainingProgramCards />
+      <OnJobTrainingProgramCards programInfoMap={programInfoMap} />
       <OJTPracticalLearning />
       <OJTCareerSupport />
       <OJTLocalSEO />

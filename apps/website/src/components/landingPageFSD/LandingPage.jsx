@@ -44,11 +44,11 @@ const PartnersSlider = dynamic(
   () => import("@/components/common/PartnersSlider"),
 );
 
-export function FSDLandingPage({ faqs, fsdEducators }) {
+export function FSDLandingPage({ faqs, fsdEducators, programInfo = null }) {
   return (
     <main className="w-full bg-background text-foreground">
-      <FSDHero />
-      <FSDProgramAtGlance />
+      <FSDHero programInfo={programInfo} />
+      <FSDProgramAtGlance programInfo={programInfo} />
       <FSDOJTExplained />
       <FSDCurriculum />
       <FSDTechStack />
@@ -58,7 +58,7 @@ export function FSDLandingPage({ faqs, fsdEducators }) {
       <FSDWhoIsThisFor />
       <FSDPlacementOutcomes />
       <PartnersSlider />
-      <FSDDayInTheLife />
+      <FSDDayInTheLife programInfo={programInfo} />
       <FSDAdmissionProcess />
       <FSDFAQ faqs={faqs} />
       <FSDFinalCTA />

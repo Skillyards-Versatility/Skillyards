@@ -47,11 +47,11 @@ const PartnersSlider = dynamic(
   () => import("@/components/common/PartnersSlider"),
 );
 
-export function DGMLandingPage({ faqs, dgmEducators }) {
+export function DGMLandingPage({ faqs, dgmEducators, programInfo = null }) {
   return (
     <main className="w-full bg-background text-foreground">
-      <DGMHero />
-      <DGMProgramAtGlance />
+      <DGMHero programInfo={programInfo} />
+      <DGMProgramAtGlance programInfo={programInfo} />
       <DGMWhyDigitalMarketing />
       <DGMToolsAndCerts />
       <DGMCurriculum />
@@ -61,7 +61,7 @@ export function DGMLandingPage({ faqs, dgmEducators }) {
       <DGMWhoIsThisFor />
       <DGMEducators educators={dgmEducators} />
       <DGMPlacementOutcomes />
-      <DGMComparisonTable />
+      <DGMComparisonTable programInfo={programInfo} />
       <PartnersSlider />
       <DGMAdmissionProcess />
       <DGMFAQ faqs={faqs} />

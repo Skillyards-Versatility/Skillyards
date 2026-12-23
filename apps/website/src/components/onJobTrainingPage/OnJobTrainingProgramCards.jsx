@@ -53,7 +53,17 @@ const programs = [
   },
 ];
 
-export default function OnJobTrainingProgramCards() {
+export default function OnJobTrainingProgramCards({ programInfoMap = {} }) {
+  const resolvedPrograms = programs.map((prog) => {
+    const cms = programInfoMap?.[prog.id];
+    if (!cms) return prog;
+    return {
+      ...prog,
+      duration: cms.duration || prog.duration,
+      feeHook: cms.monthlyFee || prog.feeHook,
+    };
+  });
+
   return (
     <section
       id="training-programs"
@@ -77,7 +87,7 @@ export default function OnJobTrainingProgramCards() {
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
-          {programs.map((prog, i) => {
+          {resolvedPrograms.map((prog, i) => {
             const Icon = prog.icon;
 
             return (

@@ -9,6 +9,7 @@ import JsonLd from "@/components/JsonLd";
 import { getBreadcrumbSchema } from "@/lib/seo/schema/breadcrumbSchema";
 import { getFAQSchema } from "@/lib/seo/schema/faqSchema";
 import { getPageFaqs } from "@/lib/seo/getFaqs";
+import { getPlacementOutcome } from "@/lib/sanity/getProgramData";
 import { absoluteUrl } from "@/lib/seo/core/url";
 import ProgramsFAQ from "@/components/programspage/ProgramsFAQ";
 
@@ -141,6 +142,7 @@ export default async function OnJobDegreePage() {
   ]);
 
   const faqSchema = getFAQSchema(faqs, absoluteUrl("/programs/on-job-degree"));
+  const placementOutcome = await getPlacementOutcome("ojd");
   const combinedSchema = [breadcrumbSchema, faqSchema].filter(Boolean);
 
   return (
@@ -152,7 +154,7 @@ export default async function OnJobDegreePage() {
       <OnJobProgramCards />
       <WhyOnJobDegree />
       <OJDEligibility />
-      <PlacementOutcomes />
+      <PlacementOutcomes outcome={placementOutcome} />
       {faqs.length > 0 && (
         <ProgramsFAQ faqs={faqs} highlightText="SkillYards OJD" />
       )}
