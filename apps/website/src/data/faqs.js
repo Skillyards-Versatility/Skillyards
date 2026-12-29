@@ -398,7 +398,7 @@ export const faqCategories = {
       {
         question: "How long does the test take?",
         answer:
-          "The test has 20–25 multiple choice questions and is designed to be completed in under 10 minutes. Most students finish in 6–8 minutes.",
+          "The test has 30 multiple choice questions and is designed to be completed in under 10 minutes. Most students finish in 6–8 minutes.",
       },
       {
         question: "Do I need any coding experience to take the test?",

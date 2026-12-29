@@ -25,7 +25,7 @@ export async function generateMetadata() {
     title: "Refund Policy",
     description:
       "Review SkillYards' Refund Policy to understand eligibility, timelines, and conditions for refunds on courses, subscriptions, and training programs.",
-    path: "/refund-policy",
+    path: "/legal/refund-policy",
     keywords: [
       "SkillYards Refund Policy",
       "Refund Policy SkillYards",

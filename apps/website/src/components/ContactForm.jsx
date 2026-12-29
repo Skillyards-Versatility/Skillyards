@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,12 @@ function ContactFormContent() {
   const [error, setError] = useState("");
 
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const prefillTopic =
+    searchParams.get("course") || searchParams.get("subject") || "";
+  const defaultMessage = prefillTopic
+    ? `I am interested in ${prefillTopic}. Please share more details.`
+    : "";
   const { executeRecaptcha } = useGoogleReCaptcha();
 
   async function handleSubmit(e) {
@@ -193,6 +199,7 @@ function ContactFormContent() {
           <Textarea
             id="message"
             name="message"
+            defaultValue={defaultMessage}
             placeholder="How can we help you?"
             rows={5}
             className="pl-12 py-4 bg-neutral-50/50 dark:bg-neutral-900/50 border-neutral-200 dark:border-neutral-800 focus-visible:ring-primary focus-visible:border-primary transition-all rounded-2xl text-base shadow-sm resize-none"
@@ -240,5 +247,9 @@ function ContactFormContent() {
 }
 
 export default function ContactForm() {
-  return <ContactFormContent />;
+  return (
+    <Suspense fallback={null}>
+      <ContactFormContent />
+    </Suspense>
+  );
 }

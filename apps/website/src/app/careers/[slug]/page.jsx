@@ -1,6 +1,7 @@
+import { notFound } from "next/navigation";
 import JsonLd from "@/components/JsonLd";
 
-export const revalidate = 86400;
+export const revalidate = 60;
 import ApplyForm from "@/components/careerspage/ApplyForm";
 import Image from "next/image";
 import { buildSEO } from "@/lib/seo/buildSEO";
@@ -8,28 +9,25 @@ import { getAllOgImages } from "@/lib/sanity/getSiteSettings";
 import { resolveOgImage } from "@/lib/seo/og";
 import { getJobPostingSchema } from "@/lib/seo/schema/jobPostingSchema";
 
+const API_URL =
+  process.env.INTERNAL_API_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://127.0.0.1:3000";
+
 async function getJob(slug) {
-  return {
-    id: 1,
-    title: "Sample Job Position",
-    slug: slug,
-    department: "Engineering",
-    employment_type: "Full-Time",
-    location: "Lucknow, India",
-    experience_min: 0,
-    experience_max: 2,
-    description:
-      "<p>This is a placeholder job description. Connect the API to see real job postings.</p>",
-    responsibilities:
-      "<ul><li>Collaborate with the team</li><li>Build amazing products</li></ul>",
-    requirements:
-      "<ul><li>Passion for learning</li><li>Strong communication skills</li></ul>",
-    salary_min: null,
-    salary_max: null,
-    apply_deadline: null,
-    created_at: new Date().toISOString(),
-    qr_code: null,
-  };
+  try {
+    const res = await fetch(
+      `${API_URL.replace(/\/$/, "")}/api/careers/${encodeURIComponent(slug)}`,
+      {
+        next: { revalidate: 60 },
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
 }
 
 /* ----------------------------------------
@@ -93,12 +91,7 @@ async function CareerJobPage({ params }) {
   const safeHtml = (html) => ({ __html: html || "" });
 
   if (!job) {
-    return (
-      <div className="p-10 text-center">
-        <h1 className="text-2xl font-semibold">Job not found</h1>
-        <p className="mt-2">This position may have been closed or removed.</p>
-      </div>
-    );
+    notFound();
   }
   const isExpired =
     job.apply_deadline && new Date(job.apply_deadline).getTime() < Date.now();

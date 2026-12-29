@@ -20,3 +20,4 @@ export * from "./courses.js";
 export * from "./counsellingSessions.js";
 export * from "./chat.js";
 export * from "./settings.js";
+export * from "./job.js";

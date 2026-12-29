@@ -33,13 +33,13 @@ export default function CareersCTA() {
             <ArrowRight className="h-4 w-4" />
           </Link>
 
-          <a
-            href="mailto:careers@skillyards.in"
+          <Link
+            href="#open-application"
             className="inline-flex items-center gap-2 rounded-xl border border-white/30 px-7 py-3 text-sm font-semibold text-white transition hover:border-white"
           >
             <Mail className="h-4 w-4" />
             Send Your Profile
-          </a>
+          </Link>
         </div>
 
         {/* Gentle reassurance */}

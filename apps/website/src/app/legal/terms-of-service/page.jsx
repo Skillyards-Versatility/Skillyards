@@ -29,7 +29,7 @@ export async function generateMetadata() {
     title: "Terms of Service",
     description:
       "Read SkillYards' Terms of Service to understand the rules, responsibilities, and conditions for using our website, courses, and training programs.",
-    path: "/terms-of-service",
+    path: "/legal/terms-of-service",
     keywords: [
       "SkillYards Terms of Service",
       "SkillYards Terms and Conditions",

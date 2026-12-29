@@ -25,7 +25,7 @@ export async function generateMetadata() {
     title: "Privacy Policy",
     description:
       "Read SkillYards' Privacy Policy to understand how we collect, use, protect, and manage your personal information when you use our website and services.",
-    path: "/privacy-policy",
+    path: "/legal/privacy-policy",
     keywords: [
       "SkillYards Privacy Policy",
       "Privacy Policy SkillYards",

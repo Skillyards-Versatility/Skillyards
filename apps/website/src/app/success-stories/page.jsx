@@ -9,7 +9,7 @@ import { getWebPageSchema } from "@/lib/seo/schema/webPageSchema";
 
 export async function generateMetadata() {
   const ogImages = await getAllOgImages();
-  return buildSEO({
+  const metadata = buildSEO({
     title: "SkillYards Success Stories",
     description:
       "Discover real success stories from SkillYards students who transformed their careers through hands-on training, real projects, and industry-relevant skills.",
@@ -28,6 +28,11 @@ export async function generateMetadata() {
       "/images/opengraph/success-stories-og.jpg",
     ),
   });
+  metadata.robots = {
+    index: false,
+    follow: true,
+  };
+  return metadata;
 }
 
 export default function SuccessStoriesPage() {

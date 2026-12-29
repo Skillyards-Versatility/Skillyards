@@ -19,6 +19,10 @@ async function canReadFile(key, session, req) {
   const [category, ownerOrConversation] = key.split("/");
   if (category === "receipts") return false;
 
+  if (category === "resumes") {
+    return [ROLES.ADMIN, ROLES.MANAGER, ROLES.HR].includes(session.role);
+  }
+
   if (category === "eod-screenshots") {
     return ownerOrConversation === session.userId ||
       [ROLES.ADMIN, ROLES.MANAGER].includes(session.role);

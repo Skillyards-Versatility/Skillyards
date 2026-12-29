@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { PortableText } from "@portabletext/react";
@@ -142,11 +143,7 @@ export default async function BlogPostPage({ params }) {
   const post = await getPost(slug);
 
   if (!post) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <p className="text-lg text-muted-foreground">Post not found</p>
-      </div>
-    );
+    notFound();
   }
 
   const readingTime = calculateReadingTime(post.content);
