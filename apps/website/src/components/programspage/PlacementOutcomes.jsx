@@ -9,7 +9,6 @@ const alumni = [
     background: "BCA Graduate, 2023",
     role: "Junior Frontend Developer",
     company: "TechSpark Noida",
-    package: "₹4.2 LPA",
     quote:
       "SkillYards didn't just teach me code. I built practical projects during my final year and felt more confident for interviews and early career opportunities.",
   },
@@ -18,26 +17,24 @@ const alumni = [
     background: "Full-Stack Dev Bootcamp, 2024",
     role: "Full-Stack Developer",
     company: "StartupBase Delhi",
-    package: "₹5.8 LPA",
     quote:
-      "Coming from a non-tech background, I was nervous. Six months later I'm building production apps. The mentors here are genuinely invested in your success.",
+      "Coming from a non-tech background, I was nervous. The mentors here are genuinely invested in your success and help you build production-ready projects.",
   },
   {
     name: "Anjali Singh",
     background: "Digital Marketing Program, 2024",
     role: "Digital Marketing Executive",
     company: "Brandify Solutions",
-    package: "₹3.6 LPA",
     quote:
       "I ran a real Google Ads campaign for a local business during training. That experience is what got me the job no other institute does this.",
   },
 ];
 
 const defaultStats = [
-  { value: "Dedicated", label: "Placement Support" },
-  { value: "₹4.5 LPA", label: "Average Starting Package" },
-  { value: "180+", label: "Hiring Partners" },
-  { value: "1200+", label: "Students Placed" },
+  { value: "100%", label: "Placement Assistance" },
+  { value: "Live", label: "Industry Projects" },
+  { value: "1-on-1", label: "Mock Interviews" },
+  { value: "Portfolio", label: "& Resume Prep" },
 ];
 
 export default function PlacementOutcomes({ outcome = null }) {

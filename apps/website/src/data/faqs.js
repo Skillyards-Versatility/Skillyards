@@ -66,7 +66,7 @@ export const faqCategories = {
       {
         question: "Do you provide placement assistance?",
         answer:
-          "Yes, we provide 100% placement assistance. Our network of 180+ partner companies and dedicated placement cell help students secure high-paying jobs in the IT industry.",
+          "Yes, we provide 100% placement assistance. Our dedicated placement cell helps students with resume building, mock interviews, portfolio reviews, and relevant hiring referrals.",
       },
       {
         question: "Which technologies do you train in?",
@@ -134,7 +134,7 @@ export const faqCategories = {
       {
         question: "What are the fee and EMI options?",
         answer:
-          "Fee and EMI options vary by program. For Digital Marketing OJT, the full fee is ₹35,000 and installment options are available starting from ₹5.5k/month. Contact us for the latest plan for any program.",
+          "Fee and EMI options vary by program. For Digital Marketing OJT, installment options are available starting from ₹7,000/month. Contact us for the latest plan for any program.",
       },
       {
         question: "What payment modes are accepted?",
@@ -245,7 +245,7 @@ export const faqCategories = {
       {
         question: "What is the fee?",
         answer:
-          "The full program fee is ₹50,000. Installment options are available, starting from ₹5k/month.",
+          "Installment options are available for Full-Stack Web Development OJT starting from ₹8,300/month. Contact our admissions team for the full fee structure.",
       },
     ],
   },

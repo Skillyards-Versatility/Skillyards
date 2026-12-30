@@ -72,8 +72,8 @@ const whatYouGetCards = [
     iconBg: "bg-[#fff1f2]",
     iconColor: "text-[#e11d48]",
     borderHover: "hover:border-[#e11d48]/30",
-    title: "100% Job Placement — Guaranteed",
-    desc: "Resume engineering, mock interview rounds, and direct recruiter connects. 3000+ students placed across leading brands and top marketing agencies.",
+    title: "100% Placement Assistance",
+    desc: "Resume engineering, mock interview rounds, and direct recruiter connects to help you prepare for interviews with leading brands and marketing agencies.",
   },
   {
     icon: Calendar,
@@ -369,7 +369,7 @@ export default function CurriculumPathway({ id = "curriculum" }) {
             </span>
           </h2>
           <p className="mt-4 text-base sm:text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Everything you need to transform into a high-earning digital marketer — comprehensive modules, paid tools, and guaranteed career support.
+            Everything you need to transform into a high-earning digital marketer — comprehensive modules, practical tools, and dedicated placement assistance.
           </p>
         </div>
 

@@ -356,7 +356,10 @@ export default function RefundPolicyPage() {
               })}
 
               {/* Footer note */}
-              <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 text-center">
+              <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 text-center space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Last Updated: December 2026
+                </p>
                 <p className="text-sm text-muted-foreground">
                   Questions about a charge?{" "}
                   <Link

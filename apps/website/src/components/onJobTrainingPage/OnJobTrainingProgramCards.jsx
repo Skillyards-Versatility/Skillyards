@@ -25,8 +25,8 @@ const programs = [
       "React and Node.js",
       "Software/developer roles",
     ],
-    duration: "6 Months",
-    feeHook: "Starting from ₹5k/month",
+    duration: "9 Months (6 mo course + 3 mo internship)",
+    feeHook: "Starting from ₹8,300/month",
     href: "/full-stack-web-development-training-in-agra",
     cta: "Explore Full-Stack OJT",
     accent:
@@ -44,8 +44,8 @@ const programs = [
       "Content and social media",
       "Freelancing and marketing careers",
     ],
-    duration: "6 Months",
-    feeHook: "Starting from ₹5.5k/month",
+    duration: "6 Months (4 mo course + 2 mo internship)",
+    feeHook: "Starting from ₹7,000/month",
     href: "/digital-marketing-course-in-agra",
     cta: "Explore Digital Marketing OJT",
     accent:

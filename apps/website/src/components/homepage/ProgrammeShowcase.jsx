@@ -45,7 +45,7 @@ const ProgramsShowcase = () => {
     {
       title: "BBA Program With Digital Marketing",
       description:
-        "3-year UGC-recognized degree with digital marketing training, live projects, and guaranteed placement.",
+        "3-year UGC-recognized degree with digital marketing training, live projects, and 100% placement assistance.",
       link: "/bba-training-program-in-agra",
       icon: <BarChart2 className="w-6 h-6 md:w-8 md:h-8 text-red-400" />,
       bg: "/images/programmes/mca.jpg",

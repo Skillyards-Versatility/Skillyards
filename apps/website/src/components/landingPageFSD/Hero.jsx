@@ -6,7 +6,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import { FSDPrimaryDemoCTA } from "./PrimaryDemoCTA";
 
 export function FSDHero({ programInfo = null }) {
-  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹5k/month";
+  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹8,300/month";
   const seatsInfo = programInfo?.seatsInfo || "Max 20 students per batch";
 
   return (
@@ -27,7 +27,7 @@ export function FSDHero({ programInfo = null }) {
           className="mb-5 inline-flex max-w-full items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-primary sm:px-4 sm:text-xs sm:tracking-widest"
         >
           <Star size={12} className="fill-current text-secondary" />
-          6-Month AI-Integrated Full-Stack Web Development Course
+          9-Month AI-Integrated Full-Stack Web Development Course
         </motion.div>
 
         <motion.h1

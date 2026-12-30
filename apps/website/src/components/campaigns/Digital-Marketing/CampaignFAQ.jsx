@@ -27,7 +27,7 @@ const campaignFaqs = [
     id: "04",
     question: "04. What are the fees for the digital marketing course?",
     answer:
-      "Our digital marketing program starts from ₹5,500 per month. Flexible payment options are available to make professional training more accessible. Connect with our admission counsellor for the complete fee structure and payment plans.",
+      "Our digital marketing program starts from ₹7,000 per month. Flexible payment options are available to make professional training more accessible. Connect with our admission counsellor for the complete fee structure and payment plans.",
   },
   {
     id: "05",

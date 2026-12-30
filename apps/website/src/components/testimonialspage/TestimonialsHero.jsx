@@ -2,7 +2,7 @@ const stats = [
   { value: "30+", label: "Student Reviews" },
   { value: "5.0★", label: "Average Rating" },
   { value: "Dedicated", label: "Placement Support" },
-  { value: "180+", label: "Hiring Partners" },
+  { value: "Live", label: "Project Training" },
 ];
 
 export default function TestimonialsHero() {

@@ -70,7 +70,7 @@ const comparisonData = [
     traditional:
       "Provides limited career support, focusing mainly on academic performance and exam scores.",
     skillyards:
-      "Comprehensive support including resume building, LinkedIn optimization, and guaranteed placements.",
+      "Comprehensive support including resume building, LinkedIn optimization, and 100% placement assistance.",
   },
   {
     icon: Code,

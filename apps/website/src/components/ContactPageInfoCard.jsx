@@ -79,6 +79,9 @@ export default function ContactPageInfoCard() {
                 A-3, behind Manoj Dhaba, Bhagwan Talkies crossing, Indra Puri,
                 New Agra Colony, Agra, Uttar Pradesh 282005
               </address>
+              <p className="mt-1.5 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                Campus Hours: Mon – Sat, 10:00 AM – 7:00 PM (Support SLA: within 24 hrs)
+              </p>
             </div>
           </div>
         </div>

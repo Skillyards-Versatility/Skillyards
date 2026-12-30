@@ -121,9 +121,11 @@ const sections = [
     content: (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground leading-relaxed">
-          SkillYards uses cookies and similar technologies to enhance your
-          browsing experience. Cookies help us understand how users interact
-          with our website, remember preferences, and improve performance.
+          SkillYards uses cookies, pixels, and similar technologies to enhance
+          your browsing experience, measure site performance, and evaluate
+          marketing campaigns. Active analytics and advertising tools may include
+          Google Tag Manager, Google Analytics 4 (GA4), Microsoft Clarity,
+          Snapchat Pixel, and OpenAI Ads conversion tracking.
         </p>
         <p className="text-sm text-muted-foreground leading-relaxed">
           You can manage or disable cookies through your browser settings.
@@ -288,7 +290,7 @@ export default function PrivacyPolicyPage() {
             </p>
             <div className="inline-flex items-center gap-2 bg-primary/10 text-primary text-xs font-semibold px-4 py-2 rounded-full border border-primary/20">
               <Shield size={13} />
-              We do not sell your personal data
+              We do not sell your personal data · Last Updated: December 2026
             </div>
           </div>
 
