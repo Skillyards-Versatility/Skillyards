@@ -214,7 +214,7 @@ export default function GoogleReviewsSection({ data }) {
                   <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-4 h-4" />
                   </div>
-                  <span>100% Placement Support Guarantee</span>
+                  <span>100% Placement Assistance</span>
                 </div>
                 <div className="flex items-center gap-3 text-sm text-foreground/90 font-medium">
                   <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">

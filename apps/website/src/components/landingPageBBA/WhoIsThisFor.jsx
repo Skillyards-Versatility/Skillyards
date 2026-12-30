@@ -62,7 +62,7 @@ export function WhoIsThisFor() {
 
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5 text-center">
             <p className="text-sm text-muted-foreground">
-              Looking for a tech degree instead? If you have a Science
+              Looking for a tech degree instead? If you have a Science, Maths, or Commerce
               background and want to learn coding in Agra, see our{" "}
               <Link
                 href="/bca-training-program-in-agra"

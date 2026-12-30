@@ -215,7 +215,7 @@ export const faqCategories = {
       {
         question: "What is the duration of the course?",
         answer:
-          "The Full-Stack Web Development OJT program duration is 6 months.",
+          "The Full-Stack Web Development OJT program duration is 9 months (6 months course + 3 months internship).",
       },
       {
         question: "Is AI included in this full-stack course?",
@@ -416,9 +416,9 @@ export const faqCategories = {
           "The certificate is issued by SkillYards and is suitable for sharing on LinkedIn, your portfolio, or your CV. It demonstrates that you have completed a verified skill assessment.",
       },
       {
-        question: "What happens if I score below 60%?",
+        question: "What happens if I score below 80%?",
         answer:
-          "You still receive a certificate - labelled 'Beginner' - along with a personalised recommendation for which SkillYards program would help you reach the next level. There is no fail.",
+          "You need 80% or above to earn the free verified SkillYards Certificate. If you score below 80%, you can review your weak areas and retake the test after 7 days.",
       },
       {
         question: "Can I retake the test?",

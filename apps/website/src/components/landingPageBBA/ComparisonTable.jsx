@@ -86,7 +86,7 @@ const comparisonData = [
     traditional:
       "Graduates often lack practical skills and industry exposure for immediate job readiness.",
     skillyards:
-      "Graduates equipped with relevant skills and industry experience, with placement guarantees up to 20 LPA.",
+      "Graduates equipped with relevant skills, industry experience, and 100% placement assistance.",
   },
 ];
 

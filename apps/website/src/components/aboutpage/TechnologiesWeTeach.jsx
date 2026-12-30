@@ -27,7 +27,7 @@ const pathways = [
     name: "On-Job Training (OJT)",
     icon: BriefcaseBusiness,
     description:
-      "For college students, graduates, and early-career learners who want focused practical skill training and portfolio-building in 6 months.",
+      "For college students, graduates, and early-career learners who want focused practical skill training and portfolio-building in 6–9 months.",
     points: [
       "Full-Stack Web Development OJT",
       "Digital Marketing OJT",

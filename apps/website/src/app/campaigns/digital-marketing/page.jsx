@@ -6,7 +6,7 @@ import { getGoogleReviews } from "@/lib/reviews/getGoogleReviews";
 export const revalidate = 3600;
 
 export const metadata = {
-  title: "Digital Marketing Course with Placement Guarantee | SkillYards",
+  title: "Digital Marketing Course with Placement Assistance | SkillYards",
   description:
     "Join SkillYards #1 AI-Integrated Digital Marketing Course with Placement. Learn SEO, Meta & Google Ads, AI tools, and work on 9+ live real-world projects.",
   robots: {

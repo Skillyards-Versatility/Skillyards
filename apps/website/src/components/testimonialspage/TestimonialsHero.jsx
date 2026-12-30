@@ -1,11 +1,16 @@
-const stats = [
-  { value: "30+", label: "Student Reviews" },
-  { value: "5.0★", label: "Average Rating" },
-  { value: "Dedicated", label: "Placement Support" },
-  { value: "Live", label: "Project Training" },
-];
-
-export default function TestimonialsHero() {
+export default function TestimonialsHero({ rating = null, reviewCount = null }) {
+  const stats = [
+    {
+      value: reviewCount ? `${reviewCount}+` : "Verified",
+      label: "Google Reviews",
+    },
+    {
+      value: rating ? `${rating}★` : "Top-Rated",
+      label: "Google Rating",
+    },
+    { value: "Dedicated", label: "Placement Support" },
+    { value: "Live", label: "Project Training" },
+  ];
   return (
     <section className="relative bg-primary overflow-hidden pt-24 pb-16 px-4 sm:px-6">
       {/* Glow */}

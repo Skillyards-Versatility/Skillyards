@@ -37,7 +37,7 @@ export function FSDHero({ programInfo = null }) {
           className="font-serif text-3xl font-extrabold leading-[1.08] tracking-tight text-foreground sm:text-5xl md:text-6xl lg:text-7xl"
         >
           Learn Full-Stack Web Development in Agra and Build{" "}
-          <span className="italic text-primary">Job-Ready Projects</span> in 6
+          <span className="italic text-primary">Job-Ready Projects</span> in 9
           Months
         </motion.h1>
 
