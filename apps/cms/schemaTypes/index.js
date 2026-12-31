@@ -10,6 +10,7 @@ import galleryImage from './galleryImage'
 import siteSettings from './siteSettings'
 import programInfo from './programInfo'
 import placementOutcome from './placementOutcome'
+import studentTestimonial from './studentTestimonial'
 
 export const schemaTypes = [
   post,
@@ -24,4 +25,5 @@ export const schemaTypes = [
   siteSettings,
   programInfo,
   placementOutcome,
+  studentTestimonial,
 ]

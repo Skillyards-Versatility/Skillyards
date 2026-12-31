@@ -10,6 +10,7 @@ import TestimonialsGrid from "@/components/testimonialspage/TestimonialsGrid";
 import VideoTestimonials from "@/components/testimonialspage/VideoTestimonials";
 import TestimonialsCTA from "@/components/testimonialspage/TestimonialsCTA";
 import { getGoogleReviews } from "@/lib/reviews/getGoogleReviews";
+import { getStudentTestimonials } from "@/lib/sanity/getProgramData";
 
 export async function generateMetadata() {
   const ogImages = await getAllOgImages();
@@ -35,7 +36,10 @@ export async function generateMetadata() {
 }
 
 export default async function TestimonialsPage() {
-  const reviewsData = await getGoogleReviews();
+  const [reviewsData, sanityTestimonials] = await Promise.all([
+    getGoogleReviews(),
+    getStudentTestimonials(),
+  ]);
   const webPageSchema = getWebPageSchema({
     url: "/testimonials",
     name: "Student Testimonials & Reviews | SkillYards Agra",
@@ -50,7 +54,7 @@ export default async function TestimonialsPage() {
         rating={reviewsData?.rating}
         reviewCount={reviewsData?.userRatingCount}
       />
-      <TestimonialsGrid />
+      <TestimonialsGrid testimonials={sanityTestimonials} />
       <VideoTestimonials />
       <TestimonialsCTA />
     </div>

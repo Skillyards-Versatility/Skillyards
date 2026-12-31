@@ -89,6 +89,8 @@ const sections = [
         </p>
         <ul className="mt-4 space-y-2">
           {[
+            "OJT & Skill Courses: Full or partial refund (excluding any non-refundable registration fee) if requested in writing before the batch start date or within 7 days of enrollment, whichever is earlier",
+            "OJD (BCA / BBA Degree Programs): Tuition fees may be refunded before classes start in accordance with university norms; registration and admission fees are non-refundable",
             "Duplicate payment made for the same course or program",
             "Technical issues on our website that prevent access to the purchased content and cannot be resolved by our support team",
             "Cancellation of a program or batch by SkillYards",
@@ -121,9 +123,11 @@ const sections = [
         </p>
         <ul className="mt-4 space-y-2">
           {[
-            "Change of mind after enrollment",
+            "Registration or admission fees for OJD (BCA / BBA) and seat-blocking fees",
+            "Requests made after the 7-day enrollment window or after the batch has started",
+            "Change of mind after enrollment and batch commencement",
             "Partial completion of a course or program",
-            "Failure to attend live sessions or use course materials",
+            "Failure to attend live/offline sessions or use course materials",
             "Delays caused by personal, academic, or professional reasons",
             "Violation of SkillYards' Terms of Service or Code of Conduct",
           ].map((item) => (
