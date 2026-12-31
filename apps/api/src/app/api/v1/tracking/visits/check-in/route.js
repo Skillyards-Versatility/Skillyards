@@ -6,11 +6,13 @@ import {
   institutions,
 } from "@repo/db";
 import { createProtectedRoute } from "@/lib/middleware";
+import { getIstDate } from "@/lib/ist";
 import { apiError, apiSuccess } from "@/modules/mobileAuth/mobileAuth.service";
 import {
   canAccessTrackingEmployee,
   checkInSchema,
 } from "@/modules/tracking/tracking.schema";
+import { invalidateDailyActivity } from "@/modules/tracking/tracking.redis";
 
 async function postHandler(req, { ctx }) {
   let body;
@@ -72,6 +74,8 @@ async function postHandler(req, { ctx }) {
       status: "CHECKED_IN",
     })
     .returning();
+
+  await invalidateDailyActivity(userId, getIstDate());
 
   ctx.log("VISIT_CHECKED_IN", {
     userId,

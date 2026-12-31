@@ -1,11 +1,21 @@
 import { and, desc, eq } from "drizzle-orm";
-import { db, employeeTrackingDevices, employeeTrackingSessions } from "@repo/db";
+import {
+  db,
+  employeeTrackingDevices,
+  employeeTrackingSessions,
+  users,
+} from "@repo/db";
 import { createProtectedRoute } from "@/lib/middleware";
+import { getIstDate } from "@/lib/ist";
 import { apiError, apiSuccess } from "@/modules/mobileAuth/mobileAuth.service";
 import {
   canAccessTrackingEmployee,
   startSessionSchema,
 } from "@/modules/tracking/tracking.schema";
+import {
+  cacheActiveSession,
+  invalidateDailyActivity,
+} from "@/modules/tracking/tracking.redis";
 
 async function postHandler(req, { ctx }) {
   let body = {};
@@ -79,6 +89,25 @@ async function postHandler(req, { ctx }) {
       status: "ACTIVE",
     })
     .returning();
+
+  const [userRow] = await db
+    .select({ name: users.name, email: users.email, phone: users.phone })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+
+  await Promise.all([
+    cacheActiveSession(created.id, {
+      id: created.id,
+      employeeId: userId,
+      deviceId: validDeviceId,
+      status: "ACTIVE",
+      userName: userRow?.name || "Field Rep",
+      userEmail: userRow?.email || null,
+      userPhone: userRow?.phone || null,
+    }),
+    invalidateDailyActivity(userId, getIstDate()),
+  ]);
 
   ctx.log("TRACKING_SESSION_STARTED", { userId, sessionId: created.id });
   return apiSuccess(

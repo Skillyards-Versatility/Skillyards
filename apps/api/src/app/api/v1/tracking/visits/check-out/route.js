@@ -1,11 +1,13 @@
 import { and, eq } from "drizzle-orm";
 import { db, employeeVisits } from "@repo/db";
 import { createProtectedRoute } from "@/lib/middleware";
+import { getIstDate } from "@/lib/ist";
 import { apiError, apiSuccess } from "@/modules/mobileAuth/mobileAuth.service";
 import {
   canAccessTrackingEmployee,
   checkOutSchema,
 } from "@/modules/tracking/tracking.schema";
+import { invalidateDailyActivity } from "@/modules/tracking/tracking.redis";
 
 async function postHandler(req, { ctx }) {
   let body;
@@ -60,6 +62,8 @@ async function postHandler(req, { ctx }) {
     })
     .where(eq(employeeVisits.id, existing.id))
     .returning();
+
+  await invalidateDailyActivity(userId, getIstDate());
 
   ctx.log("VISIT_CHECKED_OUT", { userId, visitId: updated.id });
   return apiSuccess("Checked out successfully", { visit: updated });

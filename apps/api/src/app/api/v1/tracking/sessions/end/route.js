@@ -1,12 +1,17 @@
 import { and, eq } from "drizzle-orm";
 import { db, employeeTrackingSessions } from "@repo/db";
 import { createProtectedRoute } from "@/lib/middleware";
+import { getIstDate } from "@/lib/ist";
 import { apiError, apiSuccess } from "@/modules/mobileAuth/mobileAuth.service";
 import {
   canAccessTrackingEmployee,
   endSessionSchema,
 } from "@/modules/tracking/tracking.schema";
-import { clearLiveLocation } from "@/modules/tracking/tracking.redis";
+import {
+  clearLiveLocation,
+  invalidateCachedSession,
+  invalidateDailyActivity,
+} from "@/modules/tracking/tracking.redis";
 
 async function postHandler(req, { ctx }) {
   let body = {};
@@ -50,7 +55,11 @@ async function postHandler(req, { ctx }) {
     .where(whereClause)
     .returning();
 
-  await clearLiveLocation(userId);
+  await Promise.all([
+    clearLiveLocation(userId),
+    ended ? invalidateCachedSession(ended.id) : Promise.resolve(),
+    invalidateDailyActivity(userId, getIstDate()),
+  ]);
 
   if (!ended) {
     return apiError("No active duty session found", "NO_ACTIVE_SESSION", 404);

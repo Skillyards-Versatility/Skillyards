@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gte, lte } from "drizzle-orm";
 import {
   db,
   employeeLocationHistory,
@@ -12,6 +12,10 @@ import {
   canAccessTrackingEmployee,
   computeRouteDistanceMeters,
 } from "@/modules/tracking/tracking.schema";
+import {
+  getCachedDailyActivity,
+  setCachedDailyActivity,
+} from "@/modules/tracking/tracking.redis";
 
 async function getHandler(req, { ctx }) {
   const { searchParams } = new URL(req.url);
@@ -20,10 +24,15 @@ async function getHandler(req, { ctx }) {
     dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)
       ? dateParam
       : getIstDate();
+  const userId = ctx.session.userId;
+
+  const cached = await getCachedDailyActivity(userId, targetDate);
+  if (cached) {
+    return apiSuccess("Daily activity summary fetched", cached);
+  }
 
   const start = new Date(`${targetDate}T00:00:00.000+05:30`);
   const end = new Date(`${targetDate}T23:59:59.999+05:30`);
-  const userId = ctx.session.userId;
 
   const [sessions, points, visits] = await Promise.all([
     db
@@ -97,7 +106,7 @@ async function getHandler(req, { ctx }) {
     );
   }
 
-  return apiSuccess("Daily activity summary fetched", {
+  const summary = {
     dutyStatus,
     dutyStartedAt,
     dutyEndedAt,
@@ -105,7 +114,11 @@ async function getHandler(req, { ctx }) {
     distanceMeters: computeRouteDistanceMeters(points),
     visitsCount: visits.length,
     lastSyncedAt,
-  });
+  };
+
+  await setCachedDailyActivity(userId, targetDate, summary);
+
+  return apiSuccess("Daily activity summary fetched", summary);
 }
 
 export const GET = createProtectedRoute(getHandler, {

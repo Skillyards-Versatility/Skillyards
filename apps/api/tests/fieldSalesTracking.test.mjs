@@ -12,9 +12,16 @@ import {
   haversineMeters,
 } from "../src/modules/tracking/tracking.schema.js";
 import {
+  cacheActiveSession,
   clearLiveLocation,
   getAllLiveLocations,
+  getCachedDailyActivity,
+  getCachedSession,
+  invalidateCachedSession,
+  invalidateDailyActivity,
+  setCachedDailyActivity,
   setLiveLocation,
+  shouldUpdateDeviceHeartbeat,
 } from "../src/modules/tracking/tracking.redis.js";
 
 describe("Field Sales Tracking Schemas & Distance", () => {
@@ -126,5 +133,24 @@ describe("Redis / In-Memory Live Location Cache", () => {
     await clearLiveLocation(uid);
     const after = await getAllLiveLocations();
     assert.equal(after.find((l) => l.userId === uid), undefined);
+  });
+
+  it("caches active sessions, throttles device heartbeats, and caches daily activity", async () => {
+    const sid = "55555555-5555-4555-8555-555555555555";
+    await cacheActiveSession(sid, { id: sid, status: "ACTIVE", userName: "Rep" });
+    const cached = await getCachedSession(sid);
+    assert.equal(cached?.status, "ACTIVE");
+    await invalidateCachedSession(sid);
+    assert.equal(await getCachedSession(sid), null);
+
+    const devId = "66666666-6666-4666-8666-666666666666";
+    assert.equal(await shouldUpdateDeviceHeartbeat(devId), true);
+    assert.equal(await shouldUpdateDeviceHeartbeat(devId), false);
+
+    const uid = "77777777-7777-4777-8777-777777777777";
+    await setCachedDailyActivity(uid, "2026-12-31", { visitsCount: 3 });
+    assert.equal((await getCachedDailyActivity(uid, "2026-12-31"))?.visitsCount, 3);
+    await invalidateDailyActivity(uid, "2026-12-31");
+    assert.equal(await getCachedDailyActivity(uid, "2026-12-31"), null);
   });
 });

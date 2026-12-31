@@ -5,13 +5,18 @@ import {
   employeeTrackingSessions,
 } from "@repo/db";
 import { createProtectedRoute } from "@/lib/middleware";
+import { getIstDate } from "@/lib/ist";
 import { apiError, apiSuccess } from "@/modules/mobileAuth/mobileAuth.service";
 import {
   canAccessTrackingEmployee,
   computeRouteDistanceMeters,
   endSessionSchema,
 } from "@/modules/tracking/tracking.schema";
-import { clearLiveLocation } from "@/modules/tracking/tracking.redis";
+import {
+  clearLiveLocation,
+  invalidateCachedSession,
+  invalidateDailyActivity,
+} from "@/modules/tracking/tracking.redis";
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +63,11 @@ async function postHandler(req, { context, ctx }) {
     )
     .returning();
 
-  await clearLiveLocation(userId);
+  await Promise.all([
+    clearLiveLocation(userId),
+    invalidateCachedSession(id),
+    invalidateDailyActivity(userId, getIstDate()),
+  ]);
 
   if (!ended) {
     return apiError("Active duty session not found", "NO_ACTIVE_SESSION", 404);
