@@ -19,7 +19,7 @@ const channels = [
     icon: <Phone size={22} />,
     label: "Phone",
     value: process.env.NEXT_PUBLIC_PHONE || "+91 99999 99999",
-    meta: "Mon – Sat · 9 AM to 7 PM",
+    meta: "Mon – Sat · 10:00 AM to 7:00 PM",
     href: `tel:${(process.env.NEXT_PUBLIC_PHONE || "").replace(/\s/g, "")}`,
     iconClass:
       "bg-blue-100 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400",
@@ -39,8 +39,8 @@ const channels = [
     icon: <MapPin size={22} />,
     label: "Visit Us",
     value:
-      "A-3, behind Manoj Dhaba, Bhagwan Talkies crossing, Indra Puri, New Agra Colony, Agra, Uttar Pradesh 282005 – 282005",
-    meta: "Mon – Sat · 9 AM to 6 PM",
+      "A-3, behind Manoj Dhaba, Bhagwan Talkies crossing, Indra Puri, New Agra Colony, Agra, Uttar Pradesh 282005",
+    meta: "Mon – Sat · 10:00 AM to 7:00 PM",
     href: "https://maps.google.com/?q=SkillYards+Agra",
     iconClass:
       "bg-orange-100 text-orange-600 dark:bg-orange-950/50 dark:text-orange-400",

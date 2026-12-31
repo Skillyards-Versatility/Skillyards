@@ -15,9 +15,9 @@ import {
 } from "lucide-react";
 
 const facts = [
-  { icon: Clock, label: "Duration", value: "6 Months" },
+  { icon: Clock, label: "Duration", value: "9 Months (6 mo course + 3 mo internship)" },
   { icon: Monitor, label: "Mode", value: "Offline classroom training in Agra" },
-  { icon: IndianRupee, label: "Fee", value: "Starting from ₹5k/month" },
+  { icon: IndianRupee, label: "Fee", value: "Starting from ₹8,300/month" },
   { icon: CreditCard, label: "Full Program Fee", value: "₹50,000" },
   { icon: Users, label: "Batch Size", value: "Max 20 students per batch" },
   {

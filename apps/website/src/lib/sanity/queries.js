@@ -257,3 +257,13 @@ export const PLACEMENT_OUTCOMES_QUERY = `
   }
 }
 `;
+
+export const STUDENT_TESTIMONIALS_QUERY = `
+*[_type == "studentTestimonial" && isActive != false] | order(order asc, _createdAt desc){
+  name,
+  role,
+  feedback,
+  rating,
+  "avatar": avatar.asset->url
+}
+`;

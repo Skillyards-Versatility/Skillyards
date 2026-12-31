@@ -3,13 +3,13 @@ export const courses = {
     title: "AI-Integrated Full-Stack Web Development Course in Agra",
     programName: "Full-Stack Web Development OJT",
     description:
-      "Join SkillYards' 6-month AI-integrated full-stack web development course in Agra. Learn HTML, CSS, JavaScript, React, Node.js, Express, MongoDB, Git/GitHub, deployment, debugging, documentation, AI-assisted coding workflows, mentor-guided projects, and placement assistance through offline classroom training.",
+      "Join SkillYards' 9-month AI-integrated full-stack web development course in Agra (6 months course + 3 months internship). Learn HTML, CSS, JavaScript, React, Node.js, Express, MongoDB, Git/GitHub, deployment, debugging, documentation, AI-assisted coding workflows, mentor-guided projects, and placement assistance through offline classroom training.",
     certification: "Full-Stack Web Development Certification",
 
     seo: {
       title: "Full-Stack Web Development Course in Agra with AI | SkillYards",
       description:
-        "Join SkillYards' 6-month AI-integrated Full-Stack Web Development Course in Agra. Learn MERN stack, React, Node.js, MongoDB, GitHub, deployment, AI-assisted coding workflows, projects, and placement assistance. Starting from ₹5k/month.",
+        "Join SkillYards' 9-month AI-integrated Full-Stack Web Development Course in Agra (6 months course + 3 months internship). Learn MERN stack, React, Node.js, MongoDB, GitHub, deployment, AI-assisted coding workflows, projects, and placement assistance. Starting from ₹8,300/month.",
       path: "/full-stack-web-development-training-in-agra",
       keywords: [
         "Full-Stack Web Development Course in Agra",
@@ -30,14 +30,14 @@ export const courses = {
     title: "AI-Integrated Digital Marketing Course in Agra",
     programName: "Digital Marketing OJT",
     description:
-      "Join SkillYards' 6-month AI-integrated digital marketing course in Agra. Learn SEO, Google Ads, Meta Ads, social media marketing, content, analytics, reporting, practical AI tools, portfolio-ready case work, and placement assistance through offline classroom training.",
+      "Join SkillYards' 6-month AI-integrated digital marketing course in Agra (4 months course + 2 months internship). Learn SEO, Google Ads, Meta Ads, social media marketing, content, analytics, reporting, practical AI tools, portfolio-ready case work, and placement assistance through offline classroom training.",
     certification: "Digital Marketing Certification",
 
     seo: {
       title:
         "Digital Marketing Course in Agra with AI & Placement Assistance | SkillYards",
       description:
-        "Join SkillYards' 6-month AI-integrated Digital Marketing Course in Agra. Learn SEO, Google Ads, Meta Ads, social media, analytics, reporting, AI tools, portfolio projects, and placement assistance. Starting from ₹5.5k/month.",
+        "Join SkillYards' 6-month AI-integrated Digital Marketing Course in Agra (4 months course + 2 months internship). Learn SEO, Google Ads, Meta Ads, social media, analytics, reporting, AI tools, portfolio projects, and placement assistance. Starting from ₹7,000/month.",
       path: "/digital-marketing-course-in-agra",
       keywords: [
         "Digital Marketing Course in Agra",
@@ -59,7 +59,7 @@ export const courses = {
   bca: {
     title: "BCA with Full-Stack Development in Agra",
     description:
-      "Learn MERN stack development every day alongside your BCA degree at SkillYards, Agra. Science stream, 12th pass eligible. Daily hands-on coding. Batch starts August 2026. 35 seats.",
+      "Learn MERN stack development every day alongside your BCA degree at SkillYards, Agra. Science, Maths, or Commerce stream, 12th pass eligible. Daily hands-on coding. Batch starts August 2026. 35 seats.",
     certification: "Bachelor of Computer Applications",
     category: "Computer Science",
 
@@ -68,7 +68,7 @@ export const courses = {
     seo: {
       title: "BCA with Full-Stack Development in Agra | SkillYards",
       description:
-        "Learn MERN stack development every day alongside your BCA degree at SkillYards, Agra. Science stream, 12th pass eligible. Daily hands-on coding. Batch starts August 2026. 35 seats.",
+        "Learn MERN stack development every day alongside your BCA degree at SkillYards, Agra. Science, Maths, or Commerce stream, 12th pass eligible. Daily hands-on coding. Batch starts August 2026. 35 seats.",
       path: "/bca-training-program-in-agra",
       keywords: [
         "BCA program Agra",

@@ -209,9 +209,10 @@ export default function FAQsAccordion({ categories }) {
                       transition={{ duration: 0.22, ease: "easeInOut" }}
                       className="overflow-hidden"
                     >
-                      <p className="pl-14 pr-5 pb-5 text-sm leading-relaxed text-muted-foreground">
-                        {faq.answer}
-                      </p>
+                      <div
+                        className="pl-14 pr-5 pb-5 text-sm leading-relaxed text-muted-foreground [&_a]:text-primary [&_a]:underline [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mt-2"
+                        dangerouslySetInnerHTML={{ __html: faq.answer || "" }}
+                      />
                     </motion.div>
                   </div>
                 );

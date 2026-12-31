@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
 const highlights = [
-  "Placement Guaranteed",
+  "100% Placement Assistance",
   "Direct Mentorship",
   "Global Exposure",
 ];

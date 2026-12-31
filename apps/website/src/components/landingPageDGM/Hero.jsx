@@ -6,7 +6,7 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import { DGMPrimaryDemoCTA } from "./PrimaryDemoCTA";
 
 export function DGMHero({ programInfo = null }) {
-  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹5.5k/month";
+  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹7,000/month";
   const seatsInfo = programInfo?.seatsInfo || "Max 20 students per batch";
 
   return (

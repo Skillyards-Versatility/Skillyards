@@ -28,7 +28,7 @@ export const BCAHero = () => {
             </div>
 
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-xs sm:text-sm font-bold mb-4 md:mb-6">
-              <span>BCA &middot; Science Stream &middot; Agra</span>
+              <span>BCA &middot; Science, Maths &amp; Commerce &middot; Agra</span>
             </div>
 
             <h1 className="font-serif text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl leading-[1.1] tracking-tighter text-foreground font-extrabold">
@@ -41,7 +41,7 @@ export const BCAHero = () => {
 
             <p className="mt-4 md:mt-6 text-sm sm:text-base md:text-lg text-muted-foreground max-w-xl leading-relaxed">
               SkillYards' BCA is a 3-year university-affiliated degree for
-              Science stream students. Every day, alongside your college
+              Science, Maths, and Commerce stream students. Every day, alongside your college
               subjects, you build real software with the MERN stack: MongoDB,
               Express.js, React, and Node.js. By graduation, you walk out with a
               degree and a portfolio of real projects built in real code.
@@ -70,7 +70,7 @@ export const BCAHero = () => {
 
             <div className="mt-4 sm:mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-5 sm:gap-y-2 items-center lg:items-start lg:justify-start">
               {[
-                "Science stream, 12th pass",
+                "Science, Maths, or Commerce, 12th pass",
                 "Daily hands-on coding",
                 "University-affiliated degree",
                 "Batch starts August 2026",

@@ -3,10 +3,10 @@
 import React from "react";
 
 const stats = [
-  { value: "5,000+", label: "Students Enrolled" },
+  { value: "100%", label: "Practical Training" },
   { value: "Dedicated", label: "Placement Support" },
-  { value: "50+", label: "Industry Partners" },
-  { value: "12 LPA", label: "Avg. Starting Package" },
+  { value: "Live", label: "Client Campaigns" },
+  { value: "3 Years", label: "UGC-Recognized Degree" },
 ];
 
 export const Stats = () => {

@@ -10,7 +10,7 @@ const defaultFaqs = [
   {
     question: "What is the eligibility for BCA at SkillYards?",
     answer:
-      "BCA requires 12th pass from a Science stream with a minimum of 50% aggregate marks. There is no entrance exam, just a counselling session to confirm the program is the right fit.",
+      "BCA requires 12th pass from Science, Maths, or Commerce stream with a minimum of 50% aggregate marks. There is no entrance exam, just a counselling session to confirm the program is the right fit.",
   },
   {
     question: "Do I need prior coding experience to join?",
@@ -40,7 +40,7 @@ const defaultFaqs = [
   {
     question: "Are there placements for BCA students?",
     answer:
-      "Yes. 15 students from our first batch are already placed at SN Digitech and 7th Triangle as Frontend and Full-Stack Developers at an average package of Rs 5.5 LPA. We're a young institute and we share real numbers, not inflated ones.",
+      "Yes, we provide dedicated placement assistance including resume building, mock interviews, and portfolio reviews to help our BCA students prepare for Frontend and Full-Stack Developer roles.",
   },
   {
     question: "What if I fail a university exam?",
@@ -55,7 +55,7 @@ const defaultFaqs = [
   {
     question: "I'm not from a Science background, can I still join?",
     answer:
-      "BCA requires a Science background at 12th level. If you're from Commerce or Arts, our BBA with Digital Marketing program is open to any stream. <a href='/programs/on-job-degree' class='font-bold text-primary underline underline-offset-4 hover:opacity-80'>Compare both programs</a>.",
+      "BCA is open to students from Science, Maths, or Commerce at 12th level. If you're from Arts or another stream, our BBA with Digital Marketing program is open to any stream. <a href='/programs/on-job-degree' class='font-bold text-primary underline underline-offset-4 hover:opacity-80'>Compare both programs</a>.",
   },
 ];
 

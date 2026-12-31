@@ -44,9 +44,9 @@ function Counter({ value, suffix = "+", prefix = "" }) {
 }
 
 const stats = [
-  { value: 1200, suffix: "+", label: "Students Placed" },
-  { value: 95, suffix: "%", label: "Placement Rate" },
-  { value: 180, suffix: "+", label: "Hiring Partners" },
+  { value: 100, suffix: "%", label: "Placement Assistance" },
+  { value: 100, suffix: "%", label: "Practical Training" },
+  { value: 1, suffix: "-on-1", label: "Mentor Guidance" },
   { value: 8, suffix: "+", label: "Years in Agra" },
 ];
 

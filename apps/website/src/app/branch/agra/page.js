@@ -7,19 +7,21 @@ import GoogleReviews from "@/app/landing/components/GoogleReviews.js";
 import FaqAccordion from "@/app/landing/components/Faqaccordion.js";
 
 import JsonLd from "@/components/JsonLd.jsx";
+import { getGoogleReviews } from "@/lib/reviews/getGoogleReviews";
 
 export const revalidate = 86400;
 
 export const metadata = {
   title: "SkillYards Agra Branch | IT & Digital Marketing Institute",
   description:
-    "Learn IT & Digital Marketing skills at SkillYards Agra campus near Bhagwan Talkies. Hands-on training, UGC-certified degrees, and guaranteed placement support.",
+    "Learn IT & Digital Marketing skills at SkillYards Agra campus near Bhagwan Talkies. Hands-on training, UGC-certified degrees, and 100% placement assistance.",
   alternates: {
     canonical: "https://www.skillyards.in/branch/agra",
   },
 };
 
-const agraBranchSchema = {
+function buildAgraBranchSchema(rating, reviewCount) {
+  return {
   "@context": "https://schema.org",
   "@type": ["EducationalOrganization", "LocalBusiness"],
   "@id": "https://www.skillyards.in/branch/agra#localbusiness",
@@ -58,8 +60,8 @@ const agraBranchSchema = {
         "Friday",
         "Saturday",
       ],
-      opens: "09:00",
-      closes: "20:00",
+      opens: "10:00",
+      closes: "19:00",
     },
     {
       "@type": "OpeningHoursSpecification",
@@ -70,14 +72,21 @@ const agraBranchSchema = {
   ],
   aggregateRating: {
     "@type": "AggregateRating",
-    ratingValue: "4.9",
-    reviewCount: "212",
+    ratingValue: String(rating || "4.9"),
+    reviewCount: String(reviewCount || "210"),
     bestRating: "5",
     worstRating: "1",
   },
 };
+}
 
-export default function AgraBranchPage() {
+export default async function AgraBranchPage() {
+  const reviewsData = await getGoogleReviews();
+  const agraBranchSchema = buildAgraBranchSchema(
+    reviewsData?.rating,
+    reviewsData?.userRatingCount,
+  );
+
   return (
     <main className="w-full overflow-x-hidden">
       <JsonLd data={agraBranchSchema} id="agra-branch-schema" />

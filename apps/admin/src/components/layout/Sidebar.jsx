@@ -21,6 +21,7 @@ import {
   MessageCircle,
   Settings,
   BookOpen,
+  Briefcase,
 } from "lucide-react";
 import { Logo } from "@/components/layout/Logo";
 import { useSidebar } from "@/components/providers/SidebarProvider";
@@ -45,6 +46,12 @@ const navItems = [
     href: "/courses",
     icon: BookOpen,
     minRole: "MANAGER",
+  },
+  {
+    name: "Careers",
+    href: "/careers",
+    icon: Briefcase,
+    roles: ["ADMIN", "MANAGER", "HR"],
   },
   {
     name: "Enquiries",
@@ -123,9 +130,12 @@ const ROLE_LEVEL = {
   ADMIN: 2,
 };
 
-function canSee(minRole, userRole) {
-  if (!minRole) return true;
-  return (ROLE_LEVEL[userRole] ?? 0) >= (ROLE_LEVEL[minRole] ?? 0);
+function canSee(item, userRole) {
+  if (Array.isArray(item.roles)) {
+    return item.roles.includes(userRole);
+  }
+  if (!item.minRole) return true;
+  return (ROLE_LEVEL[userRole] ?? 0) >= (ROLE_LEVEL[item.minRole] ?? 0);
 }
 
 function SidebarContent({ variant, user, settings }) {
@@ -190,7 +200,7 @@ function SidebarContent({ variant, user, settings }) {
         )}
         {navItems
           .filter((item) => {
-            if (!canSee(item.minRole, user?.role)) return false;
+            if (!canSee(item, user?.role)) return false;
             if (item.featureFlag && settings?.[item.featureFlag] === false)
               return false;
             return true;

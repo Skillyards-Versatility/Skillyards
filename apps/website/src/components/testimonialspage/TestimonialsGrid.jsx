@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import testimonials from "@/data/student-testimonials.json";
+import fallbackTestimonials from "@/data/student-testimonials.json";
 
 const filters = [
   { label: "All", match: () => true },
@@ -57,7 +57,10 @@ function TestimonialCard({ info }) {
   );
 }
 
-export default function TestimonialsGrid() {
+export default function TestimonialsGrid({ testimonials: testimonialsProp = [] }) {
+  const testimonials = testimonialsProp?.length
+    ? testimonialsProp
+    : fallbackTestimonials.slice(0, 5);
   const [activeFilter, setActiveFilter] = useState(0);
 
   const filtered = testimonials.filter((t) =>

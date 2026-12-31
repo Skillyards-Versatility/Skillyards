@@ -4,15 +4,15 @@ import { motion } from "framer-motion";
 import { Users, Building2, Code, IndianRupee } from "lucide-react";
 
 const metrics = [
-  { icon: Users, value: "15", label: "students placed, first batch" },
+  { icon: Users, value: "Dedicated", label: "placement cell & mock interviews" },
   {
     icon: Building2,
-    value: "SN Digitech & 7th Triangle",
-    label: "companies hiring our graduates",
+    value: "Live Projects",
+    label: "portfolio-ready production apps",
     small: true,
   },
   { icon: Code, value: "Frontend & Full-Stack", label: "developer roles" },
-  { icon: IndianRupee, value: "5.5 LPA", label: "average starting package" },
+  { icon: IndianRupee, value: "100%", label: "placement assistance" },
 ];
 
 export function Placement() {

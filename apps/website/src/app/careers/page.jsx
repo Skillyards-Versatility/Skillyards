@@ -7,6 +7,7 @@ import LifeAtSkillYards from "@/components/careerspage/LifeAtSkillYards";
 import OpenRoles from "@/components/careerspage/OpenRoles";
 import HiringProcess from "@/components/careerspage/HiringProcess";
 import CareersCTA from "@/components/careerspage/CareersCTA";
+import ApplyForm from "@/components/careerspage/ApplyForm";
 import PageHero from "@/components/PageHero";
 import { getJobPostingSchema } from "@/lib/seo/schema/jobPostingSchema";
 import { getCollectionPageSchema } from "@/lib/seo/schema/webPageSchema";
@@ -37,8 +38,27 @@ export async function generateMetadata() {
   });
 }
 
+const API_URL =
+  process.env.INTERNAL_API_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://127.0.0.1:3000";
+
+async function getOpenRoles() {
+  try {
+    const res = await fetch(`${API_URL.replace(/\/$/, "")}/api/careers`, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
 export default async function CareersPage() {
-  const roles = [];
+  const roles = await getOpenRoles();
 
   const careersPageSchema = getCollectionPageSchema({
     url: "/careers",
@@ -55,6 +75,14 @@ export default async function CareersPage() {
         <LifeAtSkillYards />
         <OpenRoles roles={roles} />
         <HiringProcess />
+        <section
+          id="open-application"
+          className="bg-neutral-50 py-20 dark:bg-neutral-900/60"
+        >
+          <div className="mx-auto max-w-4xl px-6">
+            <ApplyForm />
+          </div>
+        </section>
         <CareersCTA />
       </div>
 

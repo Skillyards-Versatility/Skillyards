@@ -33,7 +33,7 @@ const coreValues = [
     icon: Target,
   },
   {
-    title: "Placement Guarantee",
+    title: "100% Placement Assistance",
     description:
       "Secure your dream career with confidence through our robust hiring network.",
     icon: ShieldCheck,

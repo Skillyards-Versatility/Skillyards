@@ -60,10 +60,20 @@ export default async function TestStartPage({ searchParams }) {
 
         <TopicSelector leadId={lead.id} />
 
-        {/* Trust badge */}
-        <div className="flex items-center justify-center gap-2 mt-6 text-xs text-muted-foreground">
-          <Shield size={14} />
-          <span>Your data is secure and encrypted</span>
+        {/* Trust badge & consent */}
+        <div className="flex flex-col items-center justify-center gap-1.5 mt-6 text-center text-xs text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <Shield size={14} />
+            <span>Your data is secure and encrypted</span>
+          </div>
+          <p className="text-[11px] text-muted-foreground/80 max-w-sm">
+            By continuing, you consent to receive your score and certificate via
+            email in accordance with our{" "}
+            <a href="/legal/privacy-policy" className="underline text-primary">
+              Privacy Policy
+            </a>
+            .
+          </p>
         </div>
       </div>
     </div>

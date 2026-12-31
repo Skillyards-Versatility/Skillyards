@@ -25,6 +25,8 @@ const EXCLUDED_PATHS = new Set([
   "/thank-you-contact",
   "/sitemap",
   "/sitemap-html",
+  "/landing",
+  "/success-stories",
 ]);
 
 // Dynamic route segments to skip (we'd need DB/filesystem lookups for slugs)
@@ -126,10 +128,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const uniqueRoutes = Array.from(new Set(routes)).sort();
 
   const now = new Date();
+  const staticLastModified = new Date("2026-12-29T00:00:00.000Z");
 
   const staticUrls: MetadataRoute.Sitemap = uniqueRoutes.map((path) => ({
     url: `${BASE_URL}${path}`,
-    lastModified: now,
+    lastModified: staticLastModified,
     changeFrequency: path === "/" ? "weekly" : "monthly",
     priority: path === "/" ? 1.0 : path.startsWith("/blog/") ? 0.6 : 0.8,
   }));

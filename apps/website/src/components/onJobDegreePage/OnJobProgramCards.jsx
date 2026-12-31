@@ -15,11 +15,11 @@ import { Button } from "@/components/ui/button";
 const programs = [
   {
     id: "bca",
-    badge: "Computer Applications · Science stream",
+    badge: "Computer Applications · Science, Maths & Commerce",
     badgeBg: "bg-primary/10 text-primary",
     h3: "BCA with Full-Stack Development",
     whoFor:
-      "12th pass students from a Science background who want a computer science degree and real coding skills, not just theory.",
+      "12th pass students from Science, Maths, or Commerce streams who want a computer science degree and real coding skills, not just theory.",
     skills: [
       "MERN Stack (MongoDB, Express.js, React, Node.js)",
       "HTML, CSS, JavaScript",
@@ -34,7 +34,7 @@ const programs = [
         label: "Training",
         value: "Daily hands-on practical training alongside theory",
       },
-      { icon: Users, label: "Eligibility", value: "12th Science, 50% minimum" },
+      { icon: Users, label: "Eligibility", value: "12th (Sci/Maths/Comm), 50% min" },
       { icon: MapPin, label: "Mode", value: "Offline, Agra campus" },
       {
         icon: IndianRupee,

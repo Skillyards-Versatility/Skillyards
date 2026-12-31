@@ -46,14 +46,14 @@ export default function AboutSection() {
               hands-on learning in BCA, BBA, full-stack development, and digital
               marketing. We bridge the gap between college degrees and real
               industry jobs through practical training, live projects, and
-              guaranteed placement support.
+              100% placement assistance.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-2">
               {[
                 "Learn From IT Industry Experts",
                 "Work on Real Company Projects",
-                "100% Placement Assistance Guarantee",
+                "100% Placement Assistance",
                 "Train on Latest Tools & Technologies",
               ].map((feature, idx) => (
                 <div key={idx} className="flex items-center gap-2">

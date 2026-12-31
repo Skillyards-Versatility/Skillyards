@@ -333,14 +333,14 @@ export default function AlumniSection({ id = "alumni" }) {
                   <Star key={i} className="h-4 w-4 fill-[#1E7CBC] text-[#1E7CBC]" />
                 ))}
               </div>
-              <p className="text-xl sm:text-2xl font-black text-gray-900">4.9 / 5.0</p>
-              <p className="text-xs text-gray-500 font-medium">210+ Google Reviews</p>
+              <p className="text-xl sm:text-2xl font-black text-gray-900">Google Verified</p>
+              <p className="text-xs text-gray-500 font-medium">Student &amp; Parent Reviews</p>
             </div>
 
             <div className="rounded-2xl border border-gray-200/90 bg-white p-3.5 sm:p-4 text-center shadow-xs">
-              <p className="text-xl sm:text-2xl font-black text-emerald-600">₹5.5 LPA</p>
-              <p className="text-xs text-gray-900 font-bold mt-1">Average Starting Package</p>
-              <p className="text-[11px] text-gray-500">Highest: ₹12.0 LPA</p>
+              <p className="text-xl sm:text-2xl font-black text-emerald-600">100%</p>
+              <p className="text-xs text-gray-900 font-bold mt-1">Placement Assistance</p>
+              <p className="text-[11px] text-gray-500">Live Client Campaigns</p>
             </div>
 
             <div className="rounded-2xl border border-gray-200/90 bg-white p-3.5 sm:p-4 text-center shadow-xs">
@@ -714,7 +714,7 @@ export default function AlumniSection({ id = "alumni" }) {
               className="cursor-pointer w-full sm:w-auto rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold px-5 py-3.5 text-sm transition-all duration-200 flex items-center justify-center gap-2"
             >
               <Star className="h-4 w-4 fill-[#1E7CBC] text-[#1E7CBC]" />
-              Verify on Google (4.9★)
+              Verify Reviews on Google
               <ExternalLink className="h-3.5 w-3.5 text-gray-400" />
             </a>
           </div>

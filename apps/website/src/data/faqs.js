@@ -66,7 +66,7 @@ export const faqCategories = {
       {
         question: "Do you provide placement assistance?",
         answer:
-          "Yes, we provide 100% placement assistance. Our network of 180+ partner companies and dedicated placement cell help students secure high-paying jobs in the IT industry.",
+          "Yes, we provide 100% placement assistance. Our dedicated placement cell helps students with resume building, mock interviews, portfolio reviews, and relevant hiring referrals.",
       },
       {
         question: "Which technologies do you train in?",
@@ -134,7 +134,7 @@ export const faqCategories = {
       {
         question: "What are the fee and EMI options?",
         answer:
-          "Fee and EMI options vary by program. For Digital Marketing OJT, the full fee is ₹35,000 and installment options are available starting from ₹5.5k/month. Contact us for the latest plan for any program.",
+          "Fee and EMI options vary by program. For Digital Marketing OJT, installment options are available starting from ₹7,000/month. Contact us for the latest plan for any program.",
       },
       {
         question: "What payment modes are accepted?",
@@ -215,7 +215,7 @@ export const faqCategories = {
       {
         question: "What is the duration of the course?",
         answer:
-          "The Full-Stack Web Development OJT program duration is 6 months.",
+          "The Full-Stack Web Development OJT program duration is 9 months (6 months course + 3 months internship).",
       },
       {
         question: "Is AI included in this full-stack course?",
@@ -245,7 +245,7 @@ export const faqCategories = {
       {
         question: "What is the fee?",
         answer:
-          "The full program fee is ₹50,000. Installment options are available, starting from ₹5k/month.",
+          "Installment options are available for Full-Stack Web Development OJT starting from ₹8,300/month. Contact our admissions team for the full fee structure.",
       },
     ],
   },
@@ -398,7 +398,7 @@ export const faqCategories = {
       {
         question: "How long does the test take?",
         answer:
-          "The test has 20–25 multiple choice questions and is designed to be completed in under 10 minutes. Most students finish in 6–8 minutes.",
+          "The test has 30 multiple choice questions and is designed to be completed in under 10 minutes. Most students finish in 6–8 minutes.",
       },
       {
         question: "Do I need any coding experience to take the test?",
@@ -416,9 +416,9 @@ export const faqCategories = {
           "The certificate is issued by SkillYards and is suitable for sharing on LinkedIn, your portfolio, or your CV. It demonstrates that you have completed a verified skill assessment.",
       },
       {
-        question: "What happens if I score below 60%?",
+        question: "What happens if I score below 80%?",
         answer:
-          "You still receive a certificate - labelled 'Beginner' - along with a personalised recommendation for which SkillYards program would help you reach the next level. There is no fail.",
+          "You need 80% or above to earn the free verified SkillYards Certificate. If you score below 80%, you can review your weak areas and retake the test after 7 days.",
       },
       {
         question: "Can I retake the test?",

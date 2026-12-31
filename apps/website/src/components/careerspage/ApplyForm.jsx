@@ -1,16 +1,25 @@
 "use client";
 
 import { useState } from "react";
+import { useGoogleReCaptcha } from "react-google-recaptcha-v3";
 import { Upload, CheckCircle } from "lucide-react";
 
-export default function ApplyForm({ job }) {
+export default function ApplyForm({ job = null }) {
+  const isOpenApplication = !job;
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
+  const [resumeName, setResumeName] = useState("");
+  const { executeRecaptcha } = useGoogleReCaptcha();
   const MAX_FILE_SIZE = 3 * 1024 * 1024; // 3 MB
 
   function validate(form) {
     const newErrors = {};
+
+    if (isOpenApplication && !form.desired_role?.value?.trim()) {
+      newErrors.desired_role = "Preferred role or department is required";
+    }
 
     if (!form.first_name.value) newErrors.first_name = "First name is required";
 
@@ -46,16 +55,35 @@ export default function ApplyForm({ job }) {
       return;
     }
 
+    if (!executeRecaptcha) {
+      setSubmitError("Captcha not ready. Please try again.");
+      return;
+    }
+
     setErrors({});
+    setSubmitError("");
     setLoading(true);
 
     try {
+      const captchaToken = await executeRecaptcha("careers_apply");
       const formData = new FormData(form);
-      formData.append("job_role_id", job.id);
+      formData.append("job_role_id", job?.id || "open");
+      formData.append("captchaToken", captchaToken);
+
+      const res = await fetch("/api/careers/apply", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || "Failed to submit application.");
+      }
+
       setSuccess(true);
+      setResumeName("");
       form.reset();
     } catch (error) {
-      alert(error.message);
+      setSubmitError(error.message || "Something went wrong.");
     } finally {
       setLoading(false);
     }
@@ -94,10 +122,14 @@ export default function ApplyForm({ job }) {
           {/* Header */}
           <div className="mb-6 text-center sm:text-left">
             <h3 className="text-xl sm:text-2xl font-semibold">
-              Apply for {job.title}
+              {isOpenApplication
+                ? "Send an Open Application"
+                : `Apply for ${job.title}`}
             </h3>
             <p className="mt-1 text-sm text-neutral-500">
-              We carefully review every application.
+              {isOpenApplication
+                ? "Don’t see a matching role? Tell us what you’re great at and share your resume."
+                : "We carefully review every application."}
             </p>
           </div>
 
@@ -106,6 +138,14 @@ export default function ApplyForm({ job }) {
             onSubmit={handleSubmit}
             className="grid grid-cols-1 gap-4 sm:grid-cols-2 pb-24 sm:pb-0"
           >
+            {isOpenApplication && (
+              <div className="sm:col-span-2">
+                <Field
+                  name="desired_role"
+                  label="Preferred Role / Department (e.g. Full-Stack Trainer, Sales)"
+                />
+              </div>
+            )}
             <Field name="first_name" label="First Name" />
             <Field name="last_name" label="Last Name" />
             <Field name="email" type="email" label="Email Address" />
@@ -149,15 +189,14 @@ export default function ApplyForm({ job }) {
             >
               <span className="flex items-center gap-2">
                 <Upload className="h-4 w-4" />
-                {errors.resume
-                  ? "Upload Resume (PDF, max 3 MB)"
-                  : "Upload Resume (PDF, max 3 MB)"}
+                {resumeName || "Upload Resume (PDF, max 3 MB)"}
               </span>
               <input
                 type="file"
                 name="resume"
                 accept="application/pdf"
                 className="hidden"
+                onChange={(e) => setResumeName(e.target.files?.[0]?.name || "")}
               />
             </label>
             {errors.resume && (
@@ -173,6 +212,12 @@ export default function ApplyForm({ job }) {
               placeholder="Why do you want to join SkillYards?"
               className="sm:col-span-2 rounded-lg border px-4 py-3 text-sm dark:bg-neutral-900"
             />
+
+            {submitError && (
+              <p className="sm:col-span-2 rounded-lg bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-600 dark:text-red-400">
+                {submitError}
+              </p>
+            )}
 
             {/* Sticky Submit */}
             <div className="fixed bottom-0 left-0 right-0 sm:static sm:col-span-2 bg-white dark:bg-neutral-950 p-4 sm:p-0 border-t sm:border-0">

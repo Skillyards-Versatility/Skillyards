@@ -18,6 +18,7 @@ import { absoluteUrl } from "@/lib/seo/core/url";
 import { sanityClient } from "@/lib/sanity/client";
 import { BATCHES_QUERY } from "@/lib/sanity/queries";
 import { getProgramInfoMap } from "@/lib/sanity/getProgramData";
+import { getGoogleReviews } from "@/lib/reviews/getGoogleReviews";
 
 export const revalidate = 86400;
 
@@ -45,10 +46,11 @@ export async function generateMetadata() {
 }
 
 export default async function ProgramsPage() {
-  const [batches, faqs, programInfoMap] = await Promise.all([
+  const [batches, faqs, programInfoMap, reviewsData] = await Promise.all([
     sanityClient.fetch(BATCHES_QUERY),
     getPageFaqs("general", 5),
     getProgramInfoMap(),
+    getGoogleReviews(),
   ]);
 
   const collectionSchema = getCollectionPageSchema({
@@ -74,7 +76,10 @@ export default async function ProgramsPage() {
       <JsonLd data={combinedSchema} id="programs-schema" />
       <ProgramsHero />
       <ComparisonTable />
-      <GoogleTrustProof />
+      <GoogleTrustProof
+        rating={reviewsData?.rating}
+        reviewCount={reviewsData?.userRatingCount}
+      />
       <ProgramCards programInfoMap={programInfoMap} />
       <AdmissionProcess />
       <BatchFeeInfo batches={batches} />

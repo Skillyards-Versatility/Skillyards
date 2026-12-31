@@ -29,7 +29,7 @@ export async function generateMetadata() {
     title: "Terms of Service",
     description:
       "Read SkillYards' Terms of Service to understand the rules, responsibilities, and conditions for using our website, courses, and training programs.",
-    path: "/terms-of-service",
+    path: "/legal/terms-of-service",
     keywords: [
       "SkillYards Terms of Service",
       "SkillYards Terms and Conditions",
@@ -392,7 +392,10 @@ export default function TermsOfServicePage() {
               })}
 
               {/* Footer note */}
-              <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 text-center">
+              <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 text-center space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Last Updated: December 2026
+                </p>
                 <p className="text-sm text-muted-foreground">
                   By using SkillYards, you agree to these terms.{" "}
                   <Link

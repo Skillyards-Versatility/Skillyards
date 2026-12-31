@@ -3,7 +3,9 @@
 import { LazyMotion, domAnimation, m } from "framer-motion";
 import { Star, MessageSquareQuote } from "lucide-react";
 
-export default function GoogleTrustProof() {
+export default function GoogleTrustProof({ rating = null, reviewCount = null }) {
+  const displayRating = rating || 4.9;
+  const fifthStarPct = Math.max(0, Math.min(100, Math.round((Number(displayRating) - 4) * 100)));
   return (
     <section className="bg-background py-10 relative overflow-hidden border-t border-b border-border/30 bg-slate-50/20 dark:bg-white/[0.01]">
       <div className="mx-auto max-w-4xl px-6 relative z-10">
@@ -43,13 +45,16 @@ export default function GoogleTrustProof() {
                       className="fill-amber-400 text-amber-400"
                     />
                   ))}
-                  {/* 4.8 Star (mostly filled) */}
+                  {/* 5th Star (dynamic fill) */}
                   <div className="relative inline-block w-[18px] h-[18px]">
                     <Star
                       size={18}
                       className="text-amber-400/25 absolute top-0 left-0"
                     />
-                    <div className="absolute top-0 left-0 overflow-hidden w-[80%]">
+                    <div
+                      className="absolute top-0 left-0 overflow-hidden"
+                      style={{ width: `${fifthStarPct}%` }}
+                    >
                       <Star
                         size={18}
                         className="fill-amber-400 text-amber-400"
@@ -57,14 +62,14 @@ export default function GoogleTrustProof() {
                     </div>
                   </div>
                   <span className="ml-2 text-sm font-black text-foreground">
-                    4.8 / 5
+                    {displayRating} / 5
                   </span>
                 </div>
 
                 <h3 className="font-serif text-lg md:text-xl font-bold text-foreground leading-snug">
                   Rated{" "}
-                  <span className="text-primary italic">4.8/5 on Google</span>{" "}
-                  with 116 genuine reviews
+                  <span className="text-primary italic">{displayRating}/5 on Google</span>
+                  {reviewCount ? ` with ${reviewCount}+ genuine reviews` : " by students & parents"}
                 </h3>
                 <p className="text-xs font-semibold text-muted-foreground">
                   Verified feedback shared directly by our students and parents

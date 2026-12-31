@@ -13,10 +13,10 @@ const schedule = [
     color: "bg-primary",
   },
   {
-    time: "Starting from ₹5k/month",
+    time: "Starting from ₹8,300/month",
     icon: CreditCard,
     title: "Installment options",
-    desc: "EMI and installment options are available with plans starting from ₹5k/month.",
+    desc: "EMI and installment options are available with plans starting from ₹8,300/month.",
     color: "bg-cyan-500",
   },
   {
@@ -30,7 +30,7 @@ const schedule = [
 
 export function FSDDayInTheLife({ programInfo = null }) {
   const fullFee = programInfo?.fullFee || "₹50,000";
-  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹5k/month";
+  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹8,300/month";
 
   const resolvedSchedule = [
     {

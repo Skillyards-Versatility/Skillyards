@@ -114,7 +114,7 @@ export function FSDCurriculum() {
             Curriculum Month by Month
           </motion.div>
           <h2 className="font-serif text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-            What You Learn Across 6 Months,{" "}
+            What You Learn Across 9 Months,{" "}
             <span className="italic text-primary">Step by Step.</span>
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-muted-foreground">

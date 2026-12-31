@@ -13,7 +13,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 const eligibility = [
-  "12th pass, Science stream required",
+  "12th pass (Science, Maths, or Commerce stream)",
   "Minimum 50% aggregate marks",
   "No entrance exam",
   "No prior coding experience required",

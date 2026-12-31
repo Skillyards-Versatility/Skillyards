@@ -5,7 +5,7 @@ import Link from "next/link";
 
 export function WhoIsThisFor() {
   const facts = [
-    { label: "Stream", value: "Science (required)" },
+    { label: "Stream", value: "Science, Maths, or Commerce" },
     { label: "Eligibility", value: "12th pass, 50% minimum" },
     { label: "Duration", value: "3 years (6 semesters)" },
     {
@@ -38,10 +38,10 @@ export function WhoIsThisFor() {
         <div className="max-w-3xl mx-auto">
           <p className="text-sm sm:text-base text-muted-foreground leading-relaxed mb-10 text-center">
             The BCA with Full-Stack Development at SkillYards is for 12th pass
-            students from a Science stream who want a university-affiliated
+            students from Science, Maths, or Commerce streams who want a university-affiliated
             computer science degree and practical MERN stack skills. You write
             code every day alongside your degree subjects. Minimum eligibility:
-            12th Science with 50% marks. No prior coding experience required.
+            12th (Science, Maths, or Commerce) with 50% marks. No prior coding experience required.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-10">
@@ -62,7 +62,7 @@ export function WhoIsThisFor() {
 
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5 text-center">
             <p className="text-sm text-muted-foreground">
-              Not from a Science background? Our{" "}
+              Looking for a management &amp; marketing degree instead? Our{" "}
               <Link
                 href="/bba-training-program-in-agra"
                 className="font-bold text-primary underline underline-offset-4 hover:opacity-80"

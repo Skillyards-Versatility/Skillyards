@@ -6,7 +6,7 @@ import { DGMPrimaryDemoCTA } from "./PrimaryDemoCTA";
 
 export function DGMComparisonTable({ programInfo = null }) {
   const fullFee = programInfo?.fullFee || "₹35,000";
-  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹5.5k/month";
+  const monthlyFee = programInfo?.monthlyFee || "Starting from ₹7,000/month";
 
   return (
     <section className="bg-background py-16 sm:py-20">

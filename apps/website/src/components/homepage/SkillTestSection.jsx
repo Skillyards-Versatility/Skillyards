@@ -16,7 +16,7 @@ const features = [
   {
     icon: Award,
     title: "Free Certificate",
-    desc: "Score 70%+ to earn",
+    desc: "Score 80%+ to earn",
   },
 ];
 
@@ -46,7 +46,7 @@ export default function SkillTestSection() {
             <p className="text-base sm:text-lg text-muted-foreground leading-relaxed max-w-lg">
               Test your IT skills across web development (HTML, CSS,
               JavaScript, React, Node.js) and digital marketing (SEO, PPC,
-              analytics). Score 70%+ and get a free SkillYards Certificate
+              analytics). Score 80%+ and get a free SkillYards Certificate
               sent to your email instantly.
             </p>
 
@@ -157,7 +157,7 @@ export default function SkillTestSection() {
                 </div>
 
                 <p className="text-center text-xs text-muted-foreground leading-relaxed">
-                  Score 70%+ on the test and get this certificate emailed to
+                  Score 80%+ on the test and get this certificate emailed to
                   you instantly
                 </p>
               </div>

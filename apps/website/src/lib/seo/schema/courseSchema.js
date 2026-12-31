@@ -36,7 +36,11 @@ export const getCourseSchema = (course) => ({
     ? absoluteAssetUrl(course.seo.ogImage)
     : absoluteAssetUrl("/images/opengraph/fullstack-og.jpg"),
 
-  educationalLevel: "Undergraduate",
+  educationalLevel:
+    course.educationalLevel ||
+    (course.seo?.path?.includes("bca") || course.seo?.path?.includes("bba")
+      ? "Undergraduate"
+      : "Professional Certificate"),
   inLanguage: "en",
   ...(course.certification && {
     educationalCredentialAwarded: [

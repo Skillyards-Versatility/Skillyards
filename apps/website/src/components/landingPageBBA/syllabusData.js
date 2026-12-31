@@ -124,7 +124,7 @@ export const syllabusData = [
         "Entrepreneurship Development",
       ],
     },
-    special: "Industry-Integrated BBA Final Year with Guaranteed Placement",
+    special: "Industry-Integrated BBA Final Year with 100% Placement Assistance",
   },
   {
     semester: "6th Semester",
@@ -148,6 +148,6 @@ export const syllabusData = [
         "Major Project",
       ],
     },
-    special: "Industry-Integrated BBA Final Year with Guaranteed Placement",
+    special: "Industry-Integrated BBA Final Year with 100% Placement Assistance",
   },
 ];
