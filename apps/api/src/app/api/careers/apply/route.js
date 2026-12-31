@@ -208,6 +208,7 @@ async function postHandler(req) {
 }
 
 export const POST = createProtectedRoute(postHandler, {
+  isPublic: true,
   policy: publicAllow,
   rateLimit: CAREERS_APPLY_RATE_LIMIT,
 });

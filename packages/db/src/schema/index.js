@@ -21,3 +21,4 @@ export * from "./counsellingSessions.js";
 export * from "./chat.js";
 export * from "./settings.js";
 export * from "./job.js";
+export * from "./fieldSales.js";

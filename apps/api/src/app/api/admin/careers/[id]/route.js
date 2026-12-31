@@ -9,8 +9,8 @@ const careersPolicy = (session) => ({
   reason: "CAREERS_ROLE_CHECK",
 });
 
-async function patchHandler(req, { params, ctx }) {
-  const { id } = await params;
+async function patchHandler(req, { context, ctx }) {
+  const { id } = (await context?.params) || {};
   const body = await req.json();
   const parsed = updateJobSchema.safeParse(body);
 
@@ -66,8 +66,8 @@ async function patchHandler(req, { params, ctx }) {
   }
 }
 
-async function deleteHandler(req, { params, ctx }) {
-  const { id } = await params;
+async function deleteHandler(req, { context, ctx }) {
+  const { id } = (await context?.params) || {};
   const [deleted] = await db
     .delete(jobPostings)
     .where(eq(jobPostings.id, id))

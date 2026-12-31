@@ -9,8 +9,8 @@ const careersPolicy = (session) => ({
   reason: "CAREERS_ROLE_CHECK",
 });
 
-async function patchHandler(req, { params, ctx }) {
-  const { appId } = await params;
+async function patchHandler(req, { context, ctx }) {
+  const { appId } = (await context?.params) || {};
   const body = await req.json();
   const parsed = updateApplicationSchema.safeParse(body);
 

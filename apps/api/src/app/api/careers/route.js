@@ -15,5 +15,6 @@ async function getHandler() {
 }
 
 export const GET = createProtectedRoute(getHandler, {
+  isPublic: true,
   policy: publicAllow,
 });

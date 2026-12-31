@@ -22,6 +22,7 @@ import {
   Settings,
   BookOpen,
   Briefcase,
+  MapPin,
 } from "lucide-react";
 import { Logo } from "@/components/layout/Logo";
 import { useSidebar } from "@/components/providers/SidebarProvider";
@@ -52,6 +53,12 @@ const navItems = [
     href: "/careers",
     icon: Briefcase,
     roles: ["ADMIN", "MANAGER", "HR"],
+  },
+  {
+    name: "Field Ops",
+    href: "/field-sales",
+    icon: MapPin,
+    minRole: "MANAGER",
   },
   {
     name: "Enquiries",
