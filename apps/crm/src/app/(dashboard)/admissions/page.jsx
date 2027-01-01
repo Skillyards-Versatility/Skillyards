@@ -30,134 +30,6 @@ import { StudentFeeReceiptModal } from "@/components/admissions/StudentFeeReceip
 import CsvImportModal from "@/components/common/CsvImportModal";
 import { crmApi } from "@/lib/api";
 
-const DEMO_ENROLLMENTS = [
-  {
-    id: "adm-101",
-    studentId: "SKY-2026-8812",
-    receiptNo: "REC-2026-90412",
-    studentName: "Kabir Mehta",
-    studentPhone: "+91 98456 78901",
-    studentEmail: "kabir.m@example.com",
-    courseName: "Full Stack Web Development (MERN)",
-    cohortName: "Weekend Live Cohort (Sat-Sun 10 AM - 2 PM)",
-    counselorName: "Priya Patel",
-    baseFee: 45000,
-    scholarshipCode: "SKY-MERIT-15",
-    scholarshipAmount: 6750,
-    netBeforeTax: 38250,
-    gstAmount: 6885,
-    totalAmount: 45135,
-    amountPaid: 45135,
-    balanceDue: 0,
-    balanceDueDate: null,
-    paymentMode: "upi",
-    paymentSchedule: "full",
-    transactionRef: "UPI-48192019284",
-    paymentStatus: "fully_paid",
-    enrolledAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-  },
-  {
-    id: "adm-102",
-    studentId: "SKY-2026-7731",
-    receiptNo: "REC-2026-88319",
-    studentName: "Sneha Mukherjee",
-    studentPhone: "+91 99345 67890",
-    studentEmail: "sneha.m@example.com",
-    courseName: "Data Science & Applied AI Accelerator",
-    cohortName: "Weekday Evening Cohort (Mon-Thu 7 PM - 9 PM)",
-    counselorName: "Amit Kumar",
-    baseFee: 55000,
-    scholarshipCode: "WOMEN-TECH-20",
-    scholarshipAmount: 11000,
-    netBeforeTax: 44000,
-    gstAmount: 7920,
-    totalAmount: 51920,
-    amountPaid: 5192,
-    balanceDue: 46728,
-    balanceDueDate: new Date(Date.now() + 25 * 3600000 * 24).toISOString().split("T")[0],
-    paymentMode: "net_banking",
-    paymentSchedule: "partial",
-    transactionRef: "IMPS-98214",
-    paymentStatus: "partial_paid",
-    enrolledAt: new Date(Date.now() - 3600000 * 48).toISOString(),
-  },
-  {
-    id: "adm-103",
-    studentId: "SKY-2026-6623",
-    receiptNo: "REC-2026-77123",
-    studentName: "Aarav Sharma",
-    studentPhone: "+91 98765 43210",
-    studentEmail: "aarav.sharma@example.com",
-    courseName: "Full Stack Web Development (MERN)",
-    cohortName: "Weekend Live Cohort (Sat-Sun 10 AM - 2 PM)",
-    counselorName: "Priya Patel",
-    baseFee: 45000,
-    scholarshipCode: "SKY-MERIT-15",
-    scholarshipAmount: 6750,
-    netBeforeTax: 38250,
-    gstAmount: 6885,
-    totalAmount: 45135,
-    amountPaid: 25000,
-    balanceDue: 20135,
-    balanceDueDate: new Date(Date.now() + 18 * 3600000 * 24).toISOString().split("T")[0],
-    paymentMode: "net_banking",
-    paymentSchedule: "partial",
-    transactionRef: "IMPS-8921849102",
-    paymentStatus: "partial_paid",
-    enrolledAt: new Date(Date.now() - 3600000 * 72).toISOString(),
-  },
-  {
-    id: "adm-104",
-    studentId: "SKY-2026-5510",
-    receiptNo: "REC-2026-66481",
-    studentName: "Rohan Verma",
-    studentPhone: "+91 97234 56789",
-    studentEmail: "rohan.v@example.com",
-    courseName: "Cloud Architecture & DevOps Engineering",
-    cohortName: "Fast-Track Immersion Bootcamp (Daily 9 AM - 1 PM)",
-    counselorName: "Vikram Malhotra",
-    baseFee: 50000,
-    scholarshipCode: "EARLY-10",
-    scholarshipAmount: 5000,
-    netBeforeTax: 45000,
-    gstAmount: 8100,
-    totalAmount: 53100,
-    amountPaid: 53100,
-    balanceDue: 0,
-    balanceDueDate: null,
-    paymentMode: "card",
-    paymentSchedule: "full",
-    transactionRef: "CARD-AUTH-38912",
-    paymentStatus: "fully_paid",
-    enrolledAt: new Date(Date.now() - 3600000 * 96).toISOString(),
-  },
-  {
-    id: "adm-105",
-    studentId: "SKY-2026-4409",
-    receiptNo: "REC-2026-55198",
-    studentName: "Divya Nair",
-    studentPhone: "+91 97567 89012",
-    studentEmail: "divya.nair@example.com",
-    courseName: "Product Design & UI/UX Mastery",
-    cohortName: "Weekend Live Cohort (Sat-Sun 10 AM - 2 PM)",
-    counselorName: "Vikram Malhotra",
-    baseFee: 40000,
-    scholarshipCode: "NONE",
-    scholarshipAmount: 0,
-    netBeforeTax: 40000,
-    gstAmount: 7200,
-    totalAmount: 47200,
-    amountPaid: 4720,
-    balanceDue: 42480,
-    balanceDueDate: new Date(Date.now() + 20 * 3600000 * 24).toISOString().split("T")[0],
-    paymentMode: "upi",
-    paymentSchedule: "partial",
-    transactionRef: "UPI-9842",
-    paymentStatus: "partial_paid",
-    enrolledAt: new Date(Date.now() - 3600000 * 120).toISOString(),
-  },
-];
-
 const PAYMENT_TABS = [
   { label: "All Enrollments", value: "" },
   { label: "Fully Paid", value: "fully_paid" },
@@ -179,6 +51,7 @@ export default function AdmissionsPage() {
   }, [searchParams]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
   // Modals state
   const [isEnrollModalOpen, setIsEnrollModalOpen] = useState(false);
@@ -186,47 +59,34 @@ export default function AdmissionsPage() {
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
-  // Load enrollments from backend API with localStorage & demo fallbacks
+  // Load enrollments strictly from live backend API
   const fetchEnrollments = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      let apiItems = [];
-      try {
-        const res = await crmApi.getAdmissions();
-        if (Array.isArray(res) && res.length > 0) {
-          apiItems = res;
-        }
-      } catch (e) {
-        console.warn("Backend admissions API unavailable, using offline persistence:", e.message);
-      }
+      const apiItems = await crmApi.getAdmissions();
+      const list = Array.isArray(apiItems) ? apiItems : [];
 
-      const stored = JSON.parse(localStorage.getItem("skillyards_enrolled_students") || "[]");
-      const baseDemo = apiItems.length > 0 ? apiItems : DEMO_ENROLLMENTS;
-      
-      // Combine without duplicating IDs
-      const existingIds = new Set(stored.map((s) => s.id));
-      const combined = [...stored, ...baseDemo.filter((d) => !existingIds.has(d.id))];
-
-      // Filter
-      let filtered = combined;
+      let filtered = list;
       if (paymentFilter) {
         filtered = filtered.filter((item) => item.paymentStatus === paymentFilter);
       }
-      if (search) {
-        const q = search.toLowerCase();
+      if (search.trim()) {
+        const q = search.trim().toLowerCase();
         filtered = filtered.filter(
           (item) =>
             item.studentName?.toLowerCase().includes(q) ||
             item.studentId?.toLowerCase().includes(q) ||
             item.receiptNo?.toLowerCase().includes(q) ||
-            item.studentPhone?.includes(q) ||
+            item.studentPhone?.toLowerCase().includes(q) ||
+            item.studentEmail?.toLowerCase().includes(q) ||
             item.courseName?.toLowerCase().includes(q)
         );
       }
       setEnrollments(filtered);
     } catch (err) {
-      console.warn("Could not load enrollments:", err);
-      setEnrollments(DEMO_ENROLLMENTS);
+      setEnrollments([]);
+      setLoadError(err?.message || "Failed to load admissions ledger.");
     } finally {
       setLoading(false);
     }
@@ -247,12 +107,14 @@ export default function AdmissionsPage() {
     const totalGross = enrollments.reduce((acc, curr) => acc + (Number(curr.totalAmount) || 0), 0);
     const totalCollected = enrollments.reduce((acc, curr) => acc + (Number(curr.amountPaid) || 0), 0);
     const totalReceivables = enrollments.reduce((acc, curr) => acc + (Number(curr.balanceDue) || 0), 0);
+    const fullyPaidCount = enrollments.filter((curr) => curr.paymentStatus === "fully_paid").length;
 
     return {
       totalCount,
       totalGross,
       totalCollected,
       totalReceivables,
+      fullyPaidCount,
     };
   }, [enrollments]);
 
@@ -396,9 +258,11 @@ export default function AdmissionsPage() {
             <span className="text-2xl font-bold font-mono text-[#1C2527]">
               {metrics.totalCount}
             </span>
-            <span className="text-[11px] font-bold text-[#2E7559]">+18% this month</span>
+            <span className="text-[11px] font-bold text-[#2E7559]">
+              {metrics.fullyPaidCount} fully paid
+            </span>
           </div>
-          <p className="text-[10.5px] text-[#7E9396]">Active in Q4 cohorts</p>
+          <p className="text-[10.5px] text-[#7E9396]">Live PostgreSQL enrollment ledger</p>
         </div>
 
         {/* Tuition Collected */}
@@ -470,7 +334,19 @@ export default function AdmissionsPage() {
 
       {/* Enrolled Students Table */}
       <div className="crm-table-box">
-        {enrollments.length === 0 ? (
+        {loadError ? (
+          <div className="py-16 px-6 text-center space-y-3 max-w-md mx-auto">
+            <h3 className="text-sm font-bold text-[#9c3930]">Unable to load Admissions Ledger</h3>
+            <p className="text-xs text-[#5A6E71]">{loadError}</p>
+            <button
+              type="button"
+              onClick={fetchEnrollments}
+              className="crm-btn-primary !py-2 !px-4 text-xs"
+            >
+              Retry
+            </button>
+          </div>
+        ) : enrollments.length === 0 ? (
           <div className="py-20 text-center space-y-3 max-w-sm mx-auto">
             <div className="w-12 h-12 rounded-2xl bg-[#25D366]/15 text-[#128C7E] flex items-center justify-center mx-auto shadow-xs">
               <GraduationCap className="w-6 h-6" />
@@ -650,76 +526,47 @@ export default function AdmissionsPage() {
         onImport={async ({ rows }) => {
           const now = Date.now();
           let apiSaved = 0;
-          const offlineFallbackItems = [];
+          let failedCount = 0;
+          const errors = [];
 
           for (let i = 0; i < rows.length; i++) {
             const r = rows[i];
-            const totalAmount = Math.max(0, Number(String(r.totalAmount || "45000").replace(/[^0-9.]/g, "")) || 45000);
-            const amountPaid = Math.min(totalAmount, Math.max(0, Number(String(r.amountPaid || "0").replace(/[^0-9.]/g, "")) || 0));
-            const balanceDue = Math.max(0, totalAmount - amountPaid);
-            const baseFee = Math.round(totalAmount / 1.18);
-            const gstAmount = totalAmount - baseFee;
-            const paymentStatus = balanceDue === 0 ? "fully_paid" : "partial_paid";
+            const totalAmount = Number(String(r.totalAmount || "45000").replace(/[^0-9.-]/g, ""));
+            const amountPaid = Number(String(r.amountPaid || "0").replace(/[^0-9.-]/g, ""));
+            const baseFee = Number.isFinite(totalAmount) ? Math.round(totalAmount / 1.18) : 0;
 
-            const record = {
-              id: `adm-csv-${now}-${i}`,
-              studentId: `SKY-2026-${String(now + i).slice(-4)}`,
-              receiptNo: `REC-2026-${String(now + i).slice(-5)}`,
+            const payload = {
               studentName: r.studentName,
               studentPhone: r.studentPhone,
-              studentEmail: r.studentEmail || "",
+              studentEmail: r.studentEmail || null,
               courseName: r.courseName || "Full Stack Web Development (MERN)",
               cohortName: "Standard Live Cohort",
-              counselorName: user?.name || "Admission Desk",
               baseFee,
-              scholarshipCode: "NONE",
-              scholarshipAmount: 0,
-              netBeforeTax: baseFee,
-              gstAmount,
               totalAmount,
               amountPaid,
-              balanceDue,
-              balanceDueDate: balanceDue > 0 ? new Date(now + 14 * 86400000).toISOString().split("T")[0] : null,
               paymentMode: (r.paymentMode || "upi").toLowerCase(),
-              paymentSchedule: balanceDue === 0 ? "one_shot" : "partial",
               transactionRef: `CSV-${String(now + i).slice(-6)}`,
-              paymentStatus,
-              enrolledAt: new Date(now - i * 1000).toISOString(),
+              scholarshipCode: "NONE",
             };
 
             try {
-              await crmApi.enrollStudent(record);
+              await crmApi.enrollStudent(payload);
               apiSaved++;
-            } catch (_) {
-              offlineFallbackItems.push(record);
-            }
-          }
-
-          if (offlineFallbackItems.length > 0) {
-            try {
-              const existing = JSON.parse(localStorage.getItem("skillyards_enrolled_students") || "[]");
-              localStorage.setItem(
-                "skillyards_enrolled_students",
-                JSON.stringify([...offlineFallbackItems, ...(Array.isArray(existing) ? existing : [])])
-              );
-            } catch (e) {
-              console.warn("Failed saving CSV admissions locally:", e);
+            } catch (err) {
+              failedCount++;
+              if (errors.length < 3) {
+                errors.push(`${r.studentName || `Row ${i + 1}`}: ${err?.message || "Failed"}`);
+              }
             }
           }
 
           await fetchEnrollments();
           return {
-            importedCount: apiSaved + offlineFallbackItems.length,
+            importedCount: apiSaved,
             skippedCount: 0,
-            failedCount: 0,
-            modeLabel:
-              apiSaved > 0
-                ? "Synced Admissions to Live Server"
-                : "Saved to Local Admissions Ledger (Offline Mode)",
-            note:
-              offlineFallbackItems.length > 0 && apiSaved === 0
-                ? "API server offline — enrollments saved locally"
-                : "",
+            failedCount,
+            modeLabel: "Synced Admissions to Live PostgreSQL",
+            note: errors.length > 0 ? errors.join(" | ") : "",
           };
         }}
       />

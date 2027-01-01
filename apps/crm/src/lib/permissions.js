@@ -17,7 +17,7 @@ export function getPermissionsForUser(user, crmRoles = []) {
   const persona = resolvePersona(user, crmRoles);
   const isManager = persona?.key === "sales_manager";
   const allowedRoutes = persona ? ["/", "/leads", "/follow-ups"] : [];
-  if (isManager) allowedRoutes.push("/counselling", "/duplicates", "/queue");
+  if (isManager) allowedRoutes.push("/counselling", "/duplicates", "/queue", "/admissions", "/analytics");
   return {
     persona, personaKey: persona?.key, isManager, allowedRoutes,
     canResolveDuplicates: isManager,

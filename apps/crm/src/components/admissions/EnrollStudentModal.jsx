@@ -57,6 +57,7 @@ export function EnrollStudentModal({ isOpen, onClose, lead, onEnrollmentComplete
   const [balanceDueDate, setBalanceDueDate] = useState("");
   const [transactionRef, setTransactionRef] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
 
   // Initialize or prefill from lead
   useEffect(() => {
@@ -81,6 +82,7 @@ export function EnrollStudentModal({ isOpen, onClose, lead, onEnrollmentComplete
     const dueDate = new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString().split("T")[0];
     setBalanceDueDate(dueDate);
     setTransactionRef(`UTR-${Date.now().toString().slice(-8)}`);
+    setSubmitError(null);
   }, [lead, isOpen]);
 
   // Derive Base Fee from selected course
@@ -111,121 +113,70 @@ export function EnrollStudentModal({ isOpen, onClose, lead, onEnrollmentComplete
 
   const balancePending = Math.max(0, finalTotalAmount - amountPaidToday);
 
-  // Available batches including custom cohorts
-  const availableBatches = useMemo(() => {
-    let customNames = [];
-    if (typeof window !== "undefined") {
-      try {
-        const stored = JSON.parse(localStorage.getItem("skillyards_custom_cohorts") || "[]");
-        customNames = stored.map((c) => `${c.name} (${c.schedule || "Weekend Live"})`);
-      } catch (_) {}
-    }
-    return [...customNames, ...BATCHES];
-  }, [isOpen]);
+  const availableBatches = BATCHES;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!studentName || !studentPhone) {
-      alert("Please provide the candidate's name and phone number");
+    setSubmitError(null);
+
+    const trimmedName = studentName.trim();
+    const digitsOnly = studentPhone.replace(/\D/g, "");
+    if (trimmedName.length < 2) {
+      setSubmitError("Please provide the candidate's full name (min 2 characters).");
+      return;
+    }
+    if (digitsOnly.length < 7 || digitsOnly.length > 15) {
+      setSubmitError("Please provide a valid phone number.");
+      return;
+    }
+    const paidAmount = Number(amountPaidToday);
+    if (!Number.isFinite(paidAmount) || paidAmount < 0) {
+      setSubmitError("Amount collected must be 0 or greater.");
+      return;
+    }
+    if (paidAmount > finalTotalAmount) {
+      setSubmitError("Amount collected cannot exceed total payable investment.");
       return;
     }
 
     setIsSubmitting(true);
-    const enrollmentId = `adm-${Date.now()}`;
-    const studentId = `SKY-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-    const receiptNo = `REC-2026-${Math.floor(10000 + Math.random() * 90000)}`;
-
-    const newEnrollment = {
-      id: enrollmentId,
-      studentId,
-      receiptNo,
-      leadId: lead?.id || null,
-      studentName,
-      studentPhone,
-      studentEmail,
-      courseName: selectedCourseName,
-      cohortName: selectedBatch,
-      counselorName: counselorName || currentUser?.name || "Admissions Team",
-      baseFee,
-      scholarshipCode: scholarship.code,
-      scholarshipAmount: discountAmount,
-      netBeforeTax,
-      gstAmount,
-      totalAmount: finalTotalAmount,
-      amountPaid: Number(amountPaidToday),
-      balanceDue: balancePending,
-      balanceDueDate: balancePending > 0 ? balanceDueDate : null,
-      paymentMode,
-      paymentSchedule,
-      transactionRef: transactionRef || `UTR-${Date.now().toString().slice(-8)}`,
-      paymentStatus: balancePending === 0 ? "fully_paid" : "partial_paid",
-      enrolledAt: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-    };
-
     try {
-      // 1. Submit to Backend API
-      try {
-        const apiRes = await crmApi.enrollStudent({
-          leadId: lead?.id || null,
-          studentName,
-          studentPhone,
-          studentEmail,
-          courseName: selectedCourseName,
-          cohortName: selectedBatch,
-          baseFee,
-          totalAmount: finalTotalAmount,
-          amountPaid: Number(amountPaidToday),
-          paymentMode,
-          transactionRef: transactionRef || `UTR-${Date.now().toString().slice(-8)}`,
-          scholarshipCode: scholarship.code,
-          scholarshipAmount: discountAmount,
-        });
-        if (apiRes?.studentId) {
-          newEnrollment.studentId = apiRes.studentId;
-          newEnrollment.receiptNo = apiRes.receiptNo;
-        }
-      } catch (apiErr) {
-        console.warn("Backend API offline, persisting enrollment locally:", apiErr.message);
-      }
+      const apiRes = await crmApi.enrollStudent({
+        leadId: lead?.id || null,
+        studentName: trimmedName,
+        studentPhone: studentPhone.trim(),
+        studentEmail: studentEmail.trim() || null,
+        courseName: selectedCourseName,
+        cohortName: selectedBatch,
+        baseFee,
+        totalAmount: finalTotalAmount,
+        amountPaid: Math.round(paidAmount),
+        paymentMode,
+        transactionRef: transactionRef.trim() || `UTR-${Date.now().toString().slice(-8)}`,
+        scholarshipCode: scholarship.code,
+        scholarshipAmount: discountAmount,
+      });
 
-      // Save to localStorage enrolled students roster
-      const existing = JSON.parse(localStorage.getItem("skillyards_enrolled_students") || "[]");
-      existing.unshift(newEnrollment);
-      localStorage.setItem("skillyards_enrolled_students", JSON.stringify(existing));
-
-      // If tied to a lead, log student_enrolled event into the lead's timeline and update status
-      if (lead?.id) {
-        const leadKey = `skillyards_lead_call_history_${lead.id}`;
-        const leadHistory = JSON.parse(localStorage.getItem(leadKey) || "[]");
-        const enrollEvent = {
-          id: `tl-enroll-${Date.now()}`,
-          type: "student_enrolled",
-          title: `Student Enrolled: ${selectedCourseName}`,
-          actorName: currentUser?.name || "You",
-          timestamp: new Date().toISOString(),
-          notes: `Confirmed admission under student ID #${studentId}. Total Investment: ₹${finalTotalAmount.toLocaleString("en-IN")}, Paid Today: ₹${Number(amountPaidToday).toLocaleString("en-IN")} via ${paymentMode.toUpperCase()} (${transactionRef}). Receipt #${receiptNo}.`,
-        };
-        leadHistory.unshift(enrollEvent);
-        localStorage.setItem(leadKey, JSON.stringify(leadHistory));
-
-        // Also update custom leads if lead was custom
-        const customLeads = JSON.parse(localStorage.getItem("skillyards_custom_leads") || "[]");
-        const updatedCustom = customLeads.map((l) =>
-          l.id === lead.id ? { ...l, status: "converted" } : l
-        );
-        localStorage.setItem("skillyards_custom_leads", JSON.stringify(updatedCustom));
-      }
+      const createdEnrollment = {
+        ...apiRes,
+        counselorName: counselorName || currentUser?.name || "Admissions Team",
+        baseFee,
+        scholarshipCode: scholarship.code,
+        scholarshipAmount: discountAmount,
+        netBeforeTax,
+        gstAmount,
+        balanceDueDate: balancePending > 0 ? balanceDueDate : null,
+      };
 
       if (onEnrollmentComplete) {
-        onEnrollmentComplete(newEnrollment);
+        onEnrollmentComplete(createdEnrollment);
       }
-      setIsSubmitting(false);
       onClose();
     } catch (err) {
       console.error("Enrollment error:", err);
+      setSubmitError(err?.message || "Failed to enroll student. Please try again.");
+    } finally {
       setIsSubmitting(false);
-      alert("Failed to save enrollment: " + err.message);
     }
   };
 
@@ -283,6 +234,11 @@ export function EnrollStudentModal({ isOpen, onClose, lead, onEnrollmentComplete
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+          {submitError && (
+            <div className="p-3 rounded-xl bg-[#9c3930]/10 border border-[#9c3930]/30 text-xs font-semibold text-[#9c3930]">
+              {submitError}
+            </div>
+          )}
           {/* Section 1: Candidate Information */}
           <div className="space-y-3">
             <span className="text-xs font-bold text-[#1C2527] uppercase tracking-wider block">

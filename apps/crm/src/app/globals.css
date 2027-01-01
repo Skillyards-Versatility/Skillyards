@@ -747,3 +747,94 @@
   color: #20454D;
   border-color: rgba(53, 98, 109, 0.35);
 }
+
+/* --- SKILLYARDS SPLASH & ACCESS LOADER ANIMATIONS --- */
+.crm-splash-grid {
+  background-image:
+    linear-gradient(to right, rgba(71, 86, 87, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(71, 86, 87, 0.045) 1px, transparent 1px);
+  background-size: 42px 42px;
+  mask-image: radial-gradient(circle at 50% 45%, black 30%, transparent 78%);
+}
+
+@keyframes crmSplashFloat {
+  0%, 100% { transform: translateY(0px) scale(1); opacity: 0.85; }
+  50% { transform: translateY(-10px) scale(1.04); opacity: 1; }
+}
+
+@keyframes crmSplashRingPulse {
+  0% { transform: scale(0.84); opacity: 0.65; }
+  70%, 100% { transform: scale(1.22); opacity: 0; }
+}
+
+@keyframes crmSplashSheen {
+  0% { transform: translateX(-140%) skewX(-18deg); }
+  55%, 100% { transform: translateX(260%) skewX(-18deg); }
+}
+
+@keyframes crmSplashProgressLoop {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(230%); }
+}
+
+@keyframes crmSplashProgressFill {
+  0% { transform: scaleX(0.08); transform-origin: left; }
+  100% { transform: scaleX(1); transform-origin: left; }
+}
+
+@keyframes crmSplashBead {
+  0% { left: 8%; }
+  100% { left: 100%; }
+}
+
+@keyframes crmSplashLogoIn {
+  0% { opacity: 0; transform: translateY(8px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.crm-splash-orb {
+  animation: crmSplashFloat 5.5s ease-in-out infinite;
+}
+
+.crm-splash-ring-1 {
+  animation: crmSplashRingPulse 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+.crm-splash-ring-2 {
+  animation: crmSplashRingPulse 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.9s infinite;
+}
+
+.crm-splash-logo-in {
+  animation: crmSplashLogoIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.crm-splash-sheen {
+  animation: crmSplashSheen 2.6s ease-in-out infinite;
+}
+
+.crm-splash-progress-loop {
+  animation: crmSplashProgressLoop 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.crm-splash-progress-fill {
+  animation: crmSplashProgressFill 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.crm-splash-progress-bead {
+  animation: crmSplashBead 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.crm-splash-exit {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crm-splash-orb,
+  .crm-splash-ring-1,
+  .crm-splash-ring-2,
+  .crm-splash-sheen,
+  .crm-splash-progress-loop {
+    animation: none;
+  }
+}

@@ -3,14 +3,21 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { crmApi } from "@/lib/api";
 import { getPermissionsForUser } from "@/lib/permissions";
+import { CrmAccessFallback } from "@/components/layout/CrmSplashScreen";
 
 const AuthContext = createContext(null);
+const LOADER_MIN_DURATION_MS = 2200;
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [error, setError] = useState(null);
+  const [minDelayDone, setMinDelayDone] = useState(false);
 
   useEffect(() => {
+    const splashTimer = setTimeout(() => {
+      setMinDelayDone(true);
+    }, LOADER_MIN_DURATION_MS);
+
     let request = 0;
     async function check() {
       const current = ++request;
@@ -34,20 +41,18 @@ export function AuthProvider({ children }) {
     window.addEventListener("focus", check);
     window.addEventListener("crm-session-expired", check);
     return () => {
+      clearTimeout(splashTimer);
       request++;
       window.removeEventListener("focus", check);
       window.removeEventListener("crm-session-expired", check);
     };
   }, []);
 
-  if (!session) return (
-    <main className="min-h-screen grid place-items-center p-6">
-      <div className="crm-panel p-6 space-y-4 text-center" role="status">
-        <h1 className="font-bold">SkillYards CRM</h1>
-        <p>{error || "Checking access…"}</p>
-        {error && <button className="crm-btn-primary" onClick={() => location.reload()}>Retry</button>}
-      </div>
-    </main>
+  if (!minDelayDone || !session) return (
+    <CrmAccessFallback
+      error={minDelayDone ? error : null}
+      onRetry={() => location.reload()}
+    />
   );
 
   const { user, crmRoles } = session;

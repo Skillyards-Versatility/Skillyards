@@ -71,7 +71,7 @@ const STAGE_META = [
     bgClass: "bg-[#059669]/10",
     textClass: "text-[#059669]",
     velocity: "Fee settlement: 1.8 days avg",
-    tip: "Offer 0% Interest EMI loan option (Liquiloans / Propelld) to close hesitation on tuition fees.",
+    tip: "Review scholarship eligibility and flexible upfront payment schedules to close hesitation on tuition fees.",
   },
 ];
 
@@ -87,8 +87,8 @@ export function PipelineFunnelChart({
     return null;
   }
 
-  const overallConversion = stages[stages.length - 1]?.pct || 15.0;
-  const totalVolume = stages[0]?.count || 680;
+  const overallConversion = stages[stages.length - 1]?.pct ?? 0;
+  const totalVolume = stages[0]?.count ?? 0;
   const activeStage = stages[selectedStageIdx] || stages[0];
   const activeMeta = STAGE_META[selectedStageIdx] || STAGE_META[0];
 
@@ -201,11 +201,13 @@ export function PipelineFunnelChart({
                 const isSelected = selectedStageIdx === idx;
                 const prevStage = idx > 0 ? stages[idx - 1] : null;
                 const retentionFromPrev = prevStage
-                  ? Math.round((stage.count / prevStage.count) * 100)
+                  ? prevStage.count > 0
+                    ? Math.round((stage.count / prevStage.count) * 100)
+                    : 0
                   : 100;
 
-                // Scale pillar height smoothly between 24% and 100% of available height
-                const heightPct = Math.max(22, stage.pct);
+                // Scale pillar height smoothly between 22% and 100% of available height
+                const heightPct = Math.min(100, Math.max(22, Number(stage.pct) || 0));
 
                 return (
                   <div
@@ -300,7 +302,7 @@ export function PipelineFunnelChart({
               <span>Click or tap any stage pillar above to inspect specific drop-off metrics and counsellor actions.</span>
             </span>
             <span className="font-mono text-[11px] text-[#B45309] font-bold">
-              Bottleneck: Stage 3 ➔ 4 (-44% Drop)
+              Overall Yield: {overallConversion}%
             </span>
           </div>
         </div>
@@ -364,9 +366,11 @@ export function PipelineFunnelChart({
                     <div className="my-1 flex items-center gap-1.5 text-[10px] font-mono text-[#7E9396]">
                       <ArrowDownRight className="w-3 h-3 text-[#D97706]" />
                       <span className="font-bold text-[#C2410C]">
-                        {stages[idx + 1].drop || "Drop-off"}
+                        {stages[idx + 1].drop || "Next Stage"}
                       </span>
-                      <span>({stages[idx].count - stages[idx + 1].count} lost prospects)</span>
+                      {stages[idx].count >= stages[idx + 1].count && (
+                        <span>({stages[idx].count - stages[idx + 1].count} drop-off)</span>
+                      )}
                     </div>
                   )}
                 </div>

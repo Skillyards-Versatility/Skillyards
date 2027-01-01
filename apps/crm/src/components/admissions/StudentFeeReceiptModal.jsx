@@ -28,12 +28,14 @@ export function StudentFeeReceiptModal({ isOpen, onClose, enrollment }) {
     day: "numeric",
   });
 
-  const baseFee = Number(enrollment.baseFee || 50000);
-  const scholarship = Number(enrollment.scholarshipAmount || 0);
-  const netFee = baseFee - scholarship;
-  const gst = Number(enrollment.gstAmount || Math.round(netFee * 0.18));
-  const totalAmount = Number(enrollment.totalAmount || (netFee + gst));
-  const amountPaid = Number(enrollment.amountPaid || totalAmount);
+  const totalAmount = Number(enrollment.totalAmount ?? 0);
+  const baseFee = Number(enrollment.baseFee ?? totalAmount);
+  const scholarship = Number(enrollment.scholarshipAmount ?? 0);
+  const gst =
+    enrollment.gstAmount !== undefined && enrollment.gstAmount !== null
+      ? Number(enrollment.gstAmount)
+      : 0;
+  const amountPaid = Number(enrollment.amountPaid ?? 0);
   const balanceDue = Math.max(0, totalAmount - amountPaid);
 
   return (
@@ -166,13 +168,15 @@ export function StudentFeeReceiptModal({ isOpen, onClose, enrollment }) {
                     </tr>
                   )}
 
-                  <tr>
-                    <td className="py-2.5 px-4 text-[#5A6E71]">Central & State GST (18%)</td>
-                    <td className="py-2.5 px-4 text-center text-[#5A6E71]">Government Levy</td>
-                    <td className="py-2.5 px-4 text-right font-mono text-[#1C2527]">
-                      ₹{gst.toLocaleString("en-IN")}
-                    </td>
-                  </tr>
+                  {gst > 0 && (
+                    <tr>
+                      <td className="py-2.5 px-4 text-[#5A6E71]">Central & State GST (18%)</td>
+                      <td className="py-2.5 px-4 text-center text-[#5A6E71]">Government Levy</td>
+                      <td className="py-2.5 px-4 text-right font-mono text-[#1C2527]">
+                        ₹{gst.toLocaleString("en-IN")}
+                      </td>
+                    </tr>
+                  )}
 
                   <tr className="bg-[#FAF6EE] font-bold text-[#1C2527]">
                     <td className="py-3 px-4">Total Course Net Investment</td>

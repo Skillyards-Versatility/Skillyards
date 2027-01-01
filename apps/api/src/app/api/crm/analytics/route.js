@@ -1,309 +1,537 @@
 import { db } from "@repo/db";
-import { leads, students, payments, users, salesTeams } from "@repo/db/schema";
-import { eq, desc, sql, count } from "drizzle-orm";
+import {
+  leads,
+  students,
+  payments,
+  users,
+  counsellingSessions,
+  followUps,
+  batches,
+} from "@repo/db/schema";
+import { eq, and, gte, isNull, ilike, sql, inArray } from "drizzle-orm";
 import { createProtectedRoute } from "@/lib/middleware";
-import { crmReleaseHold } from "@/modules/crm/crm.permissions";
+import { canAccessCrm } from "@/modules/crm/crm.permissions";
 import { success, error } from "@/utils/response";
+
+const SOURCE_LABELS = {
+  website_organic: "Organic Website / SEO",
+  website_campaign: "Website Campaign / Ads",
+  bulk_upload: "Bulk CSV Import",
+  walk_in: "Direct Walk-in / Campus",
+  manual: "Manual / Direct Entry",
+  referral: "Student / Partner Referral",
+  gsm_call_in: "Inbound Call",
+};
+
+const AVATAR_GRADIENTS = [
+  "from-[#D97706] to-[#F59E0B]",
+  "from-[#2E7559] to-[#489977]",
+  "from-[#B07238] to-[#d68e4c]",
+  "from-[#4A6D7C] to-[#62929E]",
+  "from-[#57686A] to-[#7e939a]",
+];
+
+function getRangeStart(timeRange) {
+  const now = new Date();
+  switch (timeRange) {
+    case "today": {
+      const start = new Date(now);
+      start.setHours(0, 0, 0, 0);
+      return start;
+    }
+    case "week":
+      return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    case "month":
+      return new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    case "quarter":
+      return new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+    case "ytd":
+      return new Date(now.getFullYear(), 0, 1);
+    case "all":
+    default:
+      return null;
+  }
+}
+
+function formatINR(value) {
+  const num = Number(value) || 0;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(Math.round(num));
+}
+
+function calcDrop(prevCount, currCount) {
+  if (!prevCount || prevCount <= 0 || currCount > prevCount) return null;
+  const pct = Math.round(((prevCount - currCount) / prevCount) * 1000) / 10;
+  return `${pct}% drop`;
+}
 
 /**
  * GET /api/crm/analytics
- * Executive Sales Reports & Funnel Conversion MIS API
+ * Executive Sales Reports & Funnel Conversion MIS API backed by live SQL aggregations
  */
 async function getAnalyticsHandler(req, { ctx }) {
   try {
     const { searchParams } = new URL(req.url);
-    const timeRange = searchParams.get("timeRange") || "month";
-    const course = searchParams.get("course") || "all";
+    const timeRange = searchParams.get("timeRange") || "all";
+    const rawCourse = searchParams.get("course")?.trim() || "";
+    const courseFilter =
+      rawCourse && rawCourse.toLowerCase() !== "all" && rawCourse.toLowerCase() !== "all courses"
+        ? rawCourse
+        : null;
+    const coursePattern = courseFilter ? `%${courseFilter}%` : null;
+    const rangeStart = getRangeStart(timeRange);
 
-    // Query real counts from database
-    let totalLeads = 680;
-    let contactedLeads = 532;
-    let qualifiedLeads = 354;
-    let counsellingConducted = 198;
-    let enrolledStudents = 102;
-    let totalRevenueAchieved = 4980000;
-    let targetRevenue = 5500000;
-
-    try {
-      const [leadsCount] = await db.select({ val: count() }).from(leads);
-      if (leadsCount?.val && leadsCount.val > 0) {
-        totalLeads = Number(leadsCount.val);
-        contactedLeads = Math.round(totalLeads * 0.78);
-        qualifiedLeads = Math.round(totalLeads * 0.52);
-        counsellingConducted = Math.round(totalLeads * 0.29);
-      }
-
-      const [studentsCount] = await db.select({ val: count() }).from(students);
-      if (studentsCount?.val && studentsCount.val > 0) {
-        enrolledStudents = Number(studentsCount.val);
-      }
-
-      const [paymentsSum] = await db
-        .select({ sum: sql`COALESCE(SUM(${payments.amount}), 0)` })
-        .from(payments);
-      if (paymentsSum?.sum && Number(paymentsSum.sum) > 0) {
-        totalRevenueAchieved = Number(paymentsSum.sum);
-      }
-    } catch (dbErr) {
-      console.warn("Analytics DB query fallback to optimized metrics:", dbErr.message);
+    const leadConds = [isNull(leads.mergedIntoLeadId)];
+    if (rangeStart) leadConds.push(gte(leads.createdAt, rangeStart));
+    if (coursePattern) {
+      leadConds.push(
+        sql`coalesce(
+          to_jsonb(${leads})->>'enquiry_course',
+          nullif(to_jsonb(${leads})->>'program_interest', 'not_specified'),
+          ''
+        ) ilike ${coursePattern}`
+      );
     }
 
-    // Dynamic multipliers based on timeRange
-    let rangeMultiplier = 1;
-    let targetAmount = "₹55,00,000";
-    let achievedAmount = "₹49,80,000";
-    let turnaroundDays = 4.2;
-    let growthRate = "+28.4%";
+    const studentConds = [];
+    if (rangeStart) studentConds.push(gte(students.createdAt, rangeStart));
+    if (coursePattern) studentConds.push(ilike(students.courseName, coursePattern));
 
-    if (timeRange === "today") {
-      rangeMultiplier = 0.045;
-      targetAmount = "₹2,50,000";
-      achievedAmount = "₹2,10,000";
-      turnaroundDays = 2.1;
-      growthRate = "+14.2%";
-    } else if (timeRange === "week") {
-      rangeMultiplier = 0.24;
-      targetAmount = "₹14,00,000";
-      achievedAmount = "₹12,45,000";
-      turnaroundDays = 3.4;
-      growthRate = "+18.6%";
-    } else if (timeRange === "quarter") {
-      rangeMultiplier = 2.9;
-      targetAmount = "₹1,65,00,000";
-      achievedAmount = "₹1,48,20,000";
-      turnaroundDays = 4.8;
-      growthRate = "+32.1%";
-    } else if (timeRange === "ytd") {
-      rangeMultiplier = 8.5;
-      targetAmount = "₹5,20,00,000";
-      achievedAmount = "₹4,82,50,000";
-      turnaroundDays = 5.1;
-      growthRate = "+36.5%";
+    const paymentConds = [];
+    if (rangeStart) paymentConds.push(gte(payments.createdAt, rangeStart));
+    if (coursePattern) paymentConds.push(ilike(students.courseName, coursePattern));
+
+    const counsellingConds = [];
+    if (rangeStart) counsellingConds.push(gte(counsellingSessions.createdAt, rangeStart));
+    if (coursePattern) {
+      counsellingConds.push(ilike(counsellingSessions.courseInterest, coursePattern));
     }
 
-    const tLeads = Math.max(12, Math.round(totalLeads * rangeMultiplier));
-    const tContacted = Math.max(9, Math.round(contactedLeads * rangeMultiplier));
-    const tQualified = Math.max(6, Math.round(qualifiedLeads * rangeMultiplier));
-    const tCounselling = Math.max(4, Math.round(counsellingConducted * rangeMultiplier));
-    const tEnrolled = Math.max(2, Math.round(enrolledStudents * rangeMultiplier));
+    const followUpConds = [];
+    if (rangeStart) followUpConds.push(gte(followUps.contactedAt, rangeStart));
+
+    const batchConds = [];
+    if (coursePattern) batchConds.push(ilike(batches.courseName, coursePattern));
+
+    const [
+      [leadAgg],
+      [counsellingAgg],
+      [studentAgg],
+      [paymentAgg],
+      sourceRows,
+      campaignRows,
+      staffRows,
+      enrollByStaffRows,
+      payByStaffRows,
+      counsellingByStaffRows,
+      dialsByStaffRows,
+      batchRows,
+      studentBatchRows,
+      distinctBatchCourses,
+      distinctStudentCourses,
+    ] = await Promise.all([
+      db
+        .select({
+          totalLeads: sql`count(*)::int`,
+          contactedLeads: sql`count(*) filter (where ${leads.status}::text in (
+            'contacted', 'interested', 'follow_up', 'callback_scheduled', 'visit_scheduled',
+            'visited', 'counselling_scheduled', 'counselled', 'qualified', 'negotiation',
+            'documents_pending', 'enrolled', 'converted'
+          ))::int`,
+          qualifiedLeads: sql`count(*) filter (where ${leads.status}::text in (
+            'interested', 'visit_scheduled', 'visited', 'counselling_scheduled',
+            'counselled', 'qualified', 'negotiation', 'documents_pending', 'enrolled', 'converted'
+          ))::int`,
+          convertedLeads: sql`count(*) filter (where ${leads.convertedStudentId} is not null or ${leads.status}::text in ('enrolled', 'converted'))::int`,
+          avgTurnaroundDays: sql`avg(extract(epoch from (${leads.convertedAt} - ${leads.createdAt})) / 86400.0) filter (where ${leads.convertedAt} is not null)`,
+        })
+        .from(leads)
+        .where(and(...leadConds)),
+
+      db
+        .select({ totalSessions: sql`count(*)::int` })
+        .from(counsellingSessions)
+        .where(counsellingConds.length ? and(...counsellingConds) : undefined),
+
+      db
+        .select({
+          enrolledStudents: sql`count(*)::int`,
+          grossTuition: sql`coalesce(sum(${students.finalFee}), 0)::bigint`,
+        })
+        .from(students)
+        .where(studentConds.length ? and(...studentConds) : undefined),
+
+      db
+        .select({
+          collectedRevenue: sql`coalesce(sum(${payments.amount}), 0)::bigint`,
+        })
+        .from(payments)
+        .innerJoin(students, eq(payments.studentId, students.id))
+        .where(paymentConds.length ? and(...paymentConds) : undefined),
+
+      db
+        .select({
+          source: sql`coalesce(nullif(to_jsonb(${leads})->>'source', ''), 'manual')`,
+          leadCount: sql`count(*)::int`,
+          admissions: sql`count(*) filter (where ${leads.convertedStudentId} is not null or ${leads.status}::text in ('enrolled', 'converted'))::int`,
+        })
+        .from(leads)
+        .where(and(...leadConds))
+        .groupBy(sql`coalesce(nullif(to_jsonb(${leads})->>'source', ''), 'manual')`)
+        .orderBy(sql`count(*) desc`),
+
+      db
+        .execute(
+          sql`select coalesce(sum(budget), 0)::bigint as "totalBudget" from campaigns`
+        )
+        .then((res) => res?.rows || [])
+        .catch(() => []),
+
+      db
+        .select({
+          id: users.id,
+          name: users.name,
+          role: users.role,
+          team: users.team,
+        })
+        .from(users)
+        .where(sql`${users.role} in ('ADMIN', 'MANAGER', 'SALES')`)
+        .limit(25),
+
+      db
+        .select({
+          userId: students.assignedTo,
+          enrollments: sql`count(*)::int`,
+        })
+        .from(students)
+        .where(
+          studentConds.length
+            ? and(sql`${students.assignedTo} is not null`, ...studentConds)
+            : sql`${students.assignedTo} is not null`
+        )
+        .groupBy(students.assignedTo),
+
+      db
+        .select({
+          userId: students.assignedTo,
+          revenue: sql`coalesce(sum(${payments.amount}), 0)::bigint`,
+        })
+        .from(payments)
+        .innerJoin(students, eq(payments.studentId, students.id))
+        .where(
+          paymentConds.length
+            ? and(sql`${students.assignedTo} is not null`, ...paymentConds)
+            : sql`${students.assignedTo} is not null`
+        )
+        .groupBy(students.assignedTo),
+
+      db
+        .select({
+          userId: counsellingSessions.counselorId,
+          sessions: sql`count(*)::int`,
+        })
+        .from(counsellingSessions)
+        .where(counsellingConds.length ? and(...counsellingConds) : undefined)
+        .groupBy(counsellingSessions.counselorId),
+
+      db
+        .select({
+          userId: followUps.telecallerId,
+          dials: sql`count(*)::int`,
+        })
+        .from(followUps)
+        .where(followUpConds.length ? and(...followUpConds) : undefined)
+        .groupBy(followUps.telecallerId),
+
+      db
+        .select({
+          id: batches.id,
+          name: batches.name,
+          courseName: batches.courseName,
+          status: batches.status,
+          startDate: batches.startDate,
+        })
+        .from(batches)
+        .where(batchConds.length ? and(...batchConds) : undefined),
+
+      db
+        .select({
+          batchId: students.batchId,
+          batchName: students.batchName,
+          enrolled: sql`count(*)::int`,
+          revenue: sql`coalesce(sum(${students.finalFee}), 0)::bigint`,
+        })
+        .from(students)
+        .where(studentConds.length ? and(...studentConds) : undefined)
+        .groupBy(students.batchId, students.batchName),
+
+      db
+        .selectDistinct({ courseName: batches.courseName })
+        .from(batches)
+        .where(sql`${batches.courseName} is not null and trim(${batches.courseName}) <> ''`),
+
+      db
+        .selectDistinct({ courseName: students.courseName })
+        .from(students)
+        .where(sql`${students.courseName} is not null and trim(${students.courseName}) <> ''`),
+    ]);
+
+    const totalLeads = Number(leadAgg?.totalLeads || 0);
+    const contactedLeads = Number(leadAgg?.contactedLeads || 0);
+    const qualifiedLeads = Number(leadAgg?.qualifiedLeads || 0);
+    const counsellingConducted = Number(counsellingAgg?.totalSessions || 0);
+    const enrolledStudents = Number(studentAgg?.enrolledStudents || 0);
+    const grossTuition = Number(studentAgg?.grossTuition || 0);
+    const collectedRevenue = Number(paymentAgg?.collectedRevenue || 0);
+    const outstandingBalance = Math.max(0, grossTuition - collectedRevenue);
+
+    const feeCollectedPct =
+      grossTuition > 0
+        ? Math.min(100, Math.round((collectedRevenue / grossTuition) * 1000) / 10)
+        : 0;
+    const balanceDuePct =
+      grossTuition > 0
+        ? Math.max(0, Math.round((100 - feeCollectedPct) * 10) / 10)
+        : 0;
+
+    const conversionRateNum =
+      totalLeads > 0 ? Math.round((enrolledStudents / totalLeads) * 1000) / 10 : null;
+
+    const totalBudget = Number(campaignRows?.[0]?.totalBudget || 0);
+    const blendedCAC =
+      totalBudget > 0 && enrolledStudents > 0
+        ? formatINR(totalBudget / enrolledStudents)
+        : "—";
+
+    const rawTurnaround = leadAgg?.avgTurnaroundDays;
+    const turnaroundDays =
+      rawTurnaround !== null && rawTurnaround !== undefined && Number.isFinite(Number(rawTurnaround))
+        ? Math.round(Number(rawTurnaround) * 10) / 10
+        : null;
+
+    const stagePct = (val) =>
+      totalLeads > 0 ? Math.round((val / totalLeads) * 1000) / 10 : 0;
 
     const funnel = [
       {
-        stage: "Raw Inquiries & Leads",
-        count: tLeads,
-        pct: 100,
+        stage: "Total Leads Captured",
+        count: totalLeads,
+        pct: totalLeads > 0 ? 100 : 0,
         drop: null,
-        description: "Website ads, landing pages, Meta/Google leads",
+        description: "Non-merged leads registered in CRM pipeline",
       },
       {
         stage: "Tele-Contacted Prospects",
-        count: tContacted,
-        pct: Math.round((tContacted / tLeads) * 100),
-        drop: `${Math.round(((tLeads - tContacted) / tLeads) * 100)}% drop`,
-        description: "Spoke with counsellor via WebRTC softphone",
+        count: contactedLeads,
+        pct: stagePct(contactedLeads),
+        drop: calcDrop(totalLeads, contactedLeads),
+        description: "Leads progressed past initial contact stage",
       },
       {
-        stage: "Academic Profile Qualified",
-        count: tQualified,
-        pct: Math.round((tQualified / tLeads) * 100),
-        drop: `${Math.round(((tContacted - tQualified) / tContacted) * 100)}% drop`,
-        description: "Meets course eligibility, intent, and timeline",
+        stage: "Qualified & Interested",
+        count: qualifiedLeads,
+        pct: stagePct(qualifiedLeads),
+        drop: calcDrop(contactedLeads, qualifiedLeads),
+        description: "Interested, scheduled, qualified, or further in pipeline",
       },
       {
-        stage: "1-on-1 Counselling Attended",
-        count: tCounselling,
-        pct: Math.round((tCounselling / tLeads) * 100),
-        drop: `${Math.round(((tQualified - tCounselling) / tQualified) * 100)}% drop`,
-        description: "Completed curriculum demo & syllabus walkthrough",
+        stage: "Counselling Sessions Logged",
+        count: counsellingConducted,
+        pct: stagePct(counsellingConducted),
+        drop: calcDrop(qualifiedLeads, counsellingConducted),
+        description: "Recorded counselling sessions across advisors",
       },
       {
-        stage: "Admissions & Tuition Enrolled",
-        count: tEnrolled,
-        pct: Math.round((tEnrolled / tLeads) * 100),
-        drop: `${Math.round(((tCounselling - tEnrolled) / tCounselling) * 100)}% drop`,
-        description: "Full or installment fee deposited into batch",
+        stage: "Confirmed Admissions",
+        count: enrolledStudents,
+        pct: stagePct(enrolledStudents),
+        drop: calcDrop(counsellingConducted, enrolledStudents),
+        description: "Students officially enrolled in tuition ledger",
       },
     ];
 
-    const leaderboard = [
-      {
-        id: "rep-1",
-        name: "Priya Patel",
-        role: "Sr. Admissions Counsellor",
-        enrollments: Math.max(4, Math.round(44 * rangeMultiplier)),
-        counselling: Math.max(8, Math.round(78 * rangeMultiplier)),
-        dials: Math.max(60, Math.round(740 * rangeMultiplier)),
-        revenueGenerated: "₹18,45,000",
-        attainmentPct: 122,
-        badge: "Top Closer",
-        avatar: "P",
-        avatarColor: "from-[#D97706] to-[#F59E0B]",
-      },
-      {
-        id: "rep-2",
-        name: "Vikram Malhotra",
-        role: "Telecalling Specialist",
-        enrollments: Math.max(3, Math.round(31 * rangeMultiplier)),
-        counselling: Math.max(6, Math.round(59 * rangeMultiplier)),
-        dials: Math.max(90, Math.round(980 * rangeMultiplier)),
-        revenueGenerated: "₹13,20,000",
-        attainmentPct: 108,
-        badge: "Volume Champion",
-        avatar: "V",
-        avatarColor: "from-[#2E7559] to-[#489977]",
-      },
-      {
-        id: "rep-3",
-        name: "Amit Kumar",
-        role: "Admissions Lead",
-        enrollments: Math.max(2, Math.round(18 * rangeMultiplier)),
-        counselling: Math.max(4, Math.round(41 * rangeMultiplier)),
-        dials: Math.max(45, Math.round(590 * rangeMultiplier)),
-        revenueGenerated: "₹9,80,000",
-        attainmentPct: 92,
-        badge: "Conversion Pro",
-        avatar: "A",
-        avatarColor: "from-[#B07238] to-[#d68e4c]",
-      },
-      {
-        id: "rep-4",
-        name: "Sneha Rao",
-        role: "Academic Advisor",
-        enrollments: Math.max(1, Math.round(9 * rangeMultiplier)),
-        counselling: Math.max(3, Math.round(28 * rangeMultiplier)),
-        dials: Math.max(35, Math.round(480 * rangeMultiplier)),
-        revenueGenerated: "₹4,85,000",
-        attainmentPct: 81,
-        badge: "Rising Star",
-        avatar: "S",
-        avatarColor: "from-[#57686A] to-[#7e939a]",
-      },
-    ];
+    const enrollMap = Object.fromEntries(
+      enrollByStaffRows.map((r) => [r.userId, Number(r.enrollments || 0)])
+    );
+    const payMap = Object.fromEntries(
+      payByStaffRows.map((r) => [r.userId, Number(r.revenue || 0)])
+    );
+    const sessionMap = Object.fromEntries(
+      counsellingByStaffRows.map((r) => [r.userId, Number(r.sessions || 0)])
+    );
+    const dialsMap = Object.fromEntries(
+      dialsByStaffRows.map((r) => [r.userId, Number(r.dials || 0)])
+    );
 
-    const channels = [
-      {
-        name: "Google Search Ads (Intent)",
-        leads: Math.max(40, Math.round(280 * rangeMultiplier)),
-        spend: "₹1,45,000",
-        admissions: Math.max(12, Math.round(48 * rangeMultiplier)),
-        cpa: "₹3,020",
-        conversionRate: "17.1%",
-        roas: "6.8x",
-        status: "High Efficiency",
-      },
-      {
-        name: "Meta / Instagram Reels",
-        leads: Math.max(35, Math.round(245 * rangeMultiplier)),
-        spend: "₹1,20,000",
-        admissions: Math.max(8, Math.round(32 * rangeMultiplier)),
-        cpa: "₹3,750",
-        conversionRate: "13.0%",
-        roas: "5.1x",
-        status: "Scaling",
-      },
-      {
-        name: "Direct Walk-in / Campus",
-        leads: Math.max(10, Math.round(65 * rangeMultiplier)),
-        spend: "₹15,000",
-        admissions: Math.max(4, Math.round(14 * rangeMultiplier)),
-        cpa: "₹1,070",
-        conversionRate: "21.5%",
-        roas: "12.4x",
-        status: "Highest Conversion",
-      },
-      {
-        name: "College Partner Referrals",
-        leads: Math.max(8, Math.round(52 * rangeMultiplier)),
-        spend: "₹28,000",
-        admissions: Math.max(2, Math.round(10 * rangeMultiplier)),
-        cpa: "₹2,800",
-        conversionRate: "19.2%",
-        roas: "7.9x",
-        status: "Low Cost",
-      },
-      {
-        name: "Organic SEO & YouTube",
-        leads: Math.max(6, Math.round(38 * rangeMultiplier)),
-        spend: "₹0",
-        admissions: Math.max(1, Math.round(8 * rangeMultiplier)),
-        cpa: "₹0",
-        conversionRate: "21.0%",
-        roas: "Inf",
-        status: "Pure Profit",
-      },
-    ];
+    const leaderboard = staffRows
+      .map((u, idx) => {
+        const enrollments = enrollMap[u.id] || 0;
+        const revenueNum = payMap[u.id] || 0;
+        const counselling = sessionMap[u.id] || 0;
+        const dials = dialsMap[u.id] || 0;
+        return {
+          id: u.id,
+          name: u.name || "Team Member",
+          role: u.team ? `${u.role} • ${u.team}` : u.role || "CRM Staff",
+          enrollments,
+          counselling,
+          dials,
+          revenueNum,
+          revenueGenerated: formatINR(revenueNum),
+          sharePct:
+            enrolledStudents > 0
+              ? Math.round((enrollments / enrolledStudents) * 100)
+              : 0,
+          badge:
+            enrollments > 0
+              ? "Active Closer"
+              : counselling > 0
+              ? "Counsellor"
+              : dials > 0
+              ? "Telecaller"
+              : "Staff",
+          avatar: (u.name || "U").charAt(0).toUpperCase(),
+          avatarColor: AVATAR_GRADIENTS[idx % AVATAR_GRADIENTS.length],
+        };
+      })
+      .filter((r) => r.enrollments > 0 || r.counselling > 0 || r.dials > 0 || r.revenueNum > 0)
+      .sort(
+        (a, b) =>
+          b.enrollments - a.enrollments ||
+          b.revenueNum - a.revenueNum ||
+          b.counselling - a.counselling ||
+          b.dials - a.dials
+      );
 
-    const cohorts = [
-      {
-        name: "MERN Stack Live Weekend (Batch #04)",
-        capacity: 35,
-        enrolled: 32,
-        fillPct: 91.4,
-        revenue: "₹14,40,000",
-        status: "Closing Soon (3 Seats Left)",
-      },
-      {
-        name: "Data Science & GenAI Pro (Batch #02)",
-        capacity: 30,
-        enrolled: 26,
-        fillPct: 86.7,
-        revenue: "₹14,30,000",
-        status: "86% Full",
-      },
-      {
-        name: "UI/UX Product Design Masterclass (Batch #06)",
-        capacity: 25,
-        enrolled: 22,
-        fillPct: 88.0,
-        revenue: "₹8,80,000",
-        status: "Active Nurture",
-      },
-      {
-        name: "Cloud DevOps & Kubernetes (Batch #01)",
-        capacity: 25,
-        enrolled: 18,
-        fillPct: 72.0,
-        revenue: "₹9,90,000",
-        status: "Open Enrollment",
-      },
-    ];
+    const channels = sourceRows.map((row) => {
+      const leadCount = Number(row.leadCount || 0);
+      const admissions = Number(row.admissions || 0);
+      const conv =
+        leadCount > 0 ? `${((admissions / leadCount) * 100).toFixed(1)}%` : "0.0%";
+      return {
+        name: SOURCE_LABELS[row.source] || row.source,
+        leads: leadCount,
+        spend: "—",
+        admissions,
+        cpa: "—",
+        conversionRate: conv,
+        roas: "—",
+      };
+    });
+
+    const statsByBatchId = {};
+    const statsByBatchName = {};
+    for (const row of studentBatchRows) {
+      if (row.batchId) {
+        if (!statsByBatchId[row.batchId]) {
+          statsByBatchId[row.batchId] = { enrolled: 0, revenue: 0 };
+        }
+        statsByBatchId[row.batchId].enrolled += Number(row.enrolled || 0);
+        statsByBatchId[row.batchId].revenue += Number(row.revenue || 0);
+      }
+      if (row.batchName) {
+        const key = row.batchName.trim().toLowerCase();
+        if (!statsByBatchName[key]) {
+          statsByBatchName[key] = { enrolled: 0, revenue: 0 };
+        }
+        statsByBatchName[key].enrolled += Number(row.enrolled || 0);
+        statsByBatchName[key].revenue += Number(row.revenue || 0);
+      }
+    }
+
+    const cohorts = batchRows
+      .map((b) => {
+        const idStat = statsByBatchId[b.id];
+        const nameStat = b.name ? statsByBatchName[b.name.trim().toLowerCase()] : null;
+        const enrolled = idStat ? idStat.enrolled : nameStat?.enrolled || 0;
+        const revenueNum = idStat ? idStat.revenue : nameStat?.revenue || 0;
+        return {
+          id: b.id,
+          name: b.name,
+          courseName: b.courseName,
+          enrolled,
+          revenue: formatINR(revenueNum),
+          revenueNum,
+          status: b.status || "active",
+        };
+      })
+      .sort((a, b) => b.enrolled - a.enrolled || b.revenueNum - a.revenueNum);
+
+    const availableCourses = Array.from(
+      new Set([
+        ...distinctBatchCourses.map((c) => c.courseName.trim()),
+        ...distinctStudentCourses.map((c) => c.courseName.trim()),
+      ])
+    ).sort((a, b) => a.localeCompare(b));
+
+    const totalDials = dialsByStaffRows.reduce((s, r) => s + Number(r.dials || 0), 0);
+    const aiInsights = [];
+    if (totalLeads > 0) {
+      aiInsights.push(
+        `${totalLeads} active leads captured with ${contactedLeads} progressed past initial contact (${stagePct(contactedLeads)}% contact coverage).`
+      );
+    } else {
+      aiInsights.push("No leads recorded in the selected time range and course filter.");
+    }
+    if (sourceRows.length > 0) {
+      const topSource = sourceRows[0];
+      aiInsights.push(
+        `Top acquisition source is ${SOURCE_LABELS[topSource.source] || topSource.source} contributing ${topSource.leadCount} leads.`
+      );
+    }
+    if (grossTuition > 0) {
+      aiInsights.push(
+        `${formatINR(collectedRevenue)} collected out of ${formatINR(grossTuition)} gross tuition (${feeCollectedPct}% realization, ${formatINR(outstandingBalance)} pending).`
+      );
+    }
+    if (leaderboard.length > 0) {
+      const topRep = leaderboard[0];
+      aiInsights.push(
+        `${topRep.name} leads this period with ${topRep.enrollments} enrollments, ${topRep.counselling} counselling sessions, and ${topRep.dials} dials.`
+      );
+    }
 
     return Response.json(
       success(
         {
           timeRange,
-          course,
+          course: courseFilter || "all",
+          availableCourses,
           summary: {
-            targetRevenue: targetAmount,
-            achievedRevenue: achievedAmount,
-            pctAchieved: 90.5,
-            growthMoM: growthRate,
-            conversionRate: "15.0%",
-            blendedCAC: "₹3,450",
+            grossTuition: formatINR(grossTuition),
+            collectedRevenue: formatINR(collectedRevenue),
+            outstandingBalance: formatINR(outstandingBalance),
+            pctAchieved: feeCollectedPct,
+            enrolledCount: enrolledStudents,
+            totalLeadsCount: totalLeads,
+            counsellingCount: counsellingConducted,
+            totalDialsCount: totalDials,
+            conversionRate: conversionRateNum !== null ? `${conversionRateNum}%` : "N/A",
+            blendedCAC,
             turnaroundDays,
-            feeCollectedPct: 76.8,
-            balanceDuePct: 23.2,
+            feeCollectedPct,
+            balanceDuePct,
           },
           funnel,
           leaderboard,
           channels,
           cohorts,
-          aiInsights: [
-            "Google Search Ads generated the highest ROAS (6.8x) with a ₹3,020 CPA, 24% lower than Meta campaigns.",
-            "Biggest drop-off occurs between Qualified Leads and Counselling attendance (44% loss). Recommend triggering the '1-Click Free Demo SMS' drip cadence to boost attendance.",
-            "Priya Patel leads overall closures with 122% quota attainment, contributing 37% of total monthly tuition collections.",
-          ],
+          aiInsights,
         },
         "Executive Analytics report compiled successfully"
       )
     );
   } catch (err) {
+    ctx.error?.("CRM_ANALYTICS_FAILED", { error: err.message });
     return Response.json(error(err.message || "Failed to generate analytics"), {
-      status: 400,
+      status: 500,
     });
   }
 }
 
 export const GET = createProtectedRoute(getAnalyticsHandler, {
-  policy: crmReleaseHold,
+  policy: canAccessCrm,
 });
