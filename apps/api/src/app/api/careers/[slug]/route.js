@@ -4,8 +4,8 @@ import { createProtectedRoute } from "@/lib/middleware";
 import { publicAllow } from "@/lib/permissions";
 import { serializeJobForPublic } from "@/modules/careers/careers.schema";
 
-async function getHandler(req, context) {
-  const { slug } = await context.params;
+async function getHandler(req, { context }) {
+  const { slug } = (await context?.params) || {};
   if (!slug) {
     return Response.json({ error: "Missing slug" }, { status: 400 });
   }
@@ -24,5 +24,6 @@ async function getHandler(req, context) {
 }
 
 export const GET = createProtectedRoute(getHandler, {
+  isPublic: true,
   policy: publicAllow,
 });

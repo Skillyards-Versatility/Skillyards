@@ -1,0 +1,60 @@
+import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { db, employeeLocationHistory } from "@repo/db";
+import { createProtectedRoute } from "@/lib/middleware";
+import { apiError, apiSuccess } from "@/modules/mobileAuth/mobileAuth.service";
+import {
+  canAccessTrackingAdmin,
+  computeRouteDistanceKm,
+} from "@/modules/tracking/tracking.schema";
+
+async function getHandler(req) {
+  const { searchParams } = new URL(req.url);
+  const sessionId = searchParams.get("sessionId");
+  const employeeId = searchParams.get("employeeId");
+  const date = searchParams.get("date");
+
+  const conditions = [];
+  if (sessionId) {
+    conditions.push(eq(employeeLocationHistory.sessionId, sessionId));
+  } else if (employeeId && date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    const start = new Date(`${date}T00:00:00.000+05:30`);
+    const end = new Date(`${date}T23:59:59.999+05:30`);
+    conditions.push(eq(employeeLocationHistory.employeeId, employeeId));
+    conditions.push(gte(employeeLocationHistory.capturedAt, start));
+    conditions.push(lte(employeeLocationHistory.capturedAt, end));
+  } else {
+    return apiError(
+      "Provide sessionId OR (employeeId and date=YYYY-MM-DD)",
+      "VALIDATION_ERROR",
+      400,
+    );
+  }
+
+  const points = await db
+    .select({
+      id: employeeLocationHistory.id,
+      latitude: employeeLocationHistory.latitude,
+      longitude: employeeLocationHistory.longitude,
+      accuracy: employeeLocationHistory.accuracy,
+      speed: employeeLocationHistory.speed,
+      heading: employeeLocationHistory.heading,
+      capturedAt: employeeLocationHistory.capturedAt,
+    })
+    .from(employeeLocationHistory)
+    .where(and(...conditions))
+    .orderBy(asc(employeeLocationHistory.capturedAt))
+    .limit(2000);
+
+  return apiSuccess("Route history fetched", {
+    points,
+    pointCount: points.length,
+    distanceKm: computeRouteDistanceKm(points),
+  });
+}
+
+export const GET = createProtectedRoute(getHandler, {
+  policy: (session) => ({
+    authorized: canAccessTrackingAdmin(session?.role),
+    reason: "TRACKING_ADMIN_MANAGER_ONLY",
+  }),
+});
