@@ -213,3 +213,39 @@ export async function invalidateDailyActivity(userId, date) {
     console.warn("[TRACKING_REDIS] invalidateDailyActivity failed:", err.message);
   }
 }
+
+const memAdminMap = global.__fieldSalesAdminMap || new Map();
+if (!global.__fieldSalesAdminMap) global.__fieldSalesAdminMap = memAdminMap;
+
+/**
+ * Shared short-TTL JSON cache for heavy Admin Field Ops endpoints (live, reports, completed routes).
+ */
+export async function getCachedAdminJson(key) {
+  const redis = getRedisClient();
+  if (redis) {
+    try {
+      const raw = await redis.get(key);
+      if (raw) return typeof raw === "string" ? JSON.parse(raw) : raw;
+    } catch {
+      // Fall through to in-memory cache
+    }
+  }
+  const mem = memAdminMap.get(key);
+  if (mem && mem.expiresAt > Date.now()) return mem.value;
+  memAdminMap.delete(key);
+  return null;
+}
+
+export async function setCachedAdminJson(key, data, ttlSec = 10) {
+  memAdminMap.set(key, {
+    value: data,
+    expiresAt: Date.now() + ttlSec * 1000,
+  });
+  const redis = getRedisClient();
+  if (!redis) return;
+  try {
+    await redis.set(key, JSON.stringify(data), { ex: ttlSec });
+  } catch {
+    // Non-fatal cache write
+  }
+}

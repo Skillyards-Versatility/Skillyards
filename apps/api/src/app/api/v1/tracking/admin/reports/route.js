@@ -17,11 +17,26 @@ import {
   computeVisitGeofence,
   detectRouteStops,
 } from "@/modules/tracking/tracking.analytics";
+import {
+  getCachedAdminJson,
+  setCachedAdminJson,
+} from "@/modules/tracking/tracking.redis";
+
+function defaultFromIstDate(daysAgo = 7) {
+  const d = new Date(Date.now() - daysAgo * 86400000 + 5.5 * 3600000);
+  return d.toISOString().slice(0, 10);
+}
 
 async function getHandler(req) {
   const { searchParams } = new URL(req.url);
-  const from = searchParams.get("from");
-  const to = searchParams.get("to");
+  const from = searchParams.get("from") || defaultFromIstDate(7);
+  const to = searchParams.get("to") || "";
+
+  const cacheKey = `field_sales:admin:reports:${from}:${to || "latest"}`;
+  const cached = await getCachedAdminJson(cacheKey);
+  if (cached) {
+    return apiSuccess("Field sales report fetched", cached);
+  }
 
   const sessionConds = [];
   const visitConds = [];
@@ -144,7 +159,10 @@ async function getHandler(req) {
     };
   });
 
-  return apiSuccess("Field sales report fetched", { report });
+  const payload = { report, from, to: to || null };
+  await setCachedAdminJson(cacheKey, payload, 60);
+
+  return apiSuccess("Field sales report fetched", payload);
 }
 
 export const GET = createProtectedRoute(getHandler, {

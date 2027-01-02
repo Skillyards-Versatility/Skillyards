@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   MapPin,
@@ -23,8 +23,11 @@ import { FieldMap } from "@/components/fieldSales/FieldMap";
 import {
   createFieldInstitution,
   getFieldHistory,
+  getFieldInstitutions,
   getFieldLive,
   getFieldReports,
+  getFieldSessions,
+  getFieldVisits,
   toggleFieldInstitution,
 } from "@/actions/fieldSales";
 
@@ -68,10 +71,14 @@ export function FieldSalesClient({
 }) {
   const [tab, setTab] = useState("live");
   const [live, setLive] = useState(initialLive);
-  const [sessions] = useState(initialSessions);
-  const [visits] = useState(initialVisits);
+  const [sessions, setSessions] = useState(initialSessions);
+  const [visits, setVisits] = useState(initialVisits);
   const [institutions, setInstitutions] = useState(initialInstitutions);
   const [reports, setReports] = useState(initialReports);
+  const [tabLoading, setTabLoading] = useState(false);
+
+  const loadedTabsRef = useRef({ live: true });
+  const routeCacheRef = useRef(new Map());
 
   // Live map search/filter/focus
   const [repQuery, setRepQuery] = useState("");
@@ -120,15 +127,74 @@ export function FieldSalesClient({
     }
   }
 
+  const employees = live.employees || [];
+  const onDutyCount = employees.filter((e) => e.isOnDuty).length;
+
+  // Smart polling: pause when tab hidden, 15s when reps on duty, 60s when idle
   useEffect(() => {
     if (tab !== "live") return;
-    const timer = setInterval(() => refreshLive(true), 15000);
-    return () => clearInterval(timer);
-  }, [tab]);
+    const intervalMs = onDutyCount > 0 ? 15000 : 60000;
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      refreshLive(true);
+    }, intervalMs);
+
+    const onVisibility = () => {
+      if (!document.hidden) refreshLive(true);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [tab, onDutyCount]);
+
+  async function handleTabChange(nextTab) {
+    setTab(nextTab);
+    if (loadedTabsRef.current[nextTab]) return;
+
+    setTabLoading(true);
+    try {
+      if (nextTab === "routes") {
+        const rows = await getFieldSessions();
+        setSessions(rows);
+      } else if (nextTab === "visits") {
+        const rows = await getFieldVisits();
+        setVisits(rows);
+      } else if (nextTab === "institutions") {
+        const [instRows, reportRows] = await Promise.all([
+          getFieldInstitutions(),
+          getFieldReports(reportRange),
+        ]);
+        setInstitutions(instRows);
+        setReports(reportRows);
+      }
+      loadedTabsRef.current[nextTab] = true;
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setTabLoading(false);
+    }
+  }
 
   async function handleViewRoute(sessionId, employeeName = "") {
     try {
-      const res = await getFieldHistory({ sessionId });
+      if (!loadedTabsRef.current.routes) {
+        const rows = await getFieldSessions();
+        setSessions(rows);
+        loadedTabsRef.current.routes = true;
+      }
+
+      const cached = routeCacheRef.current.get(sessionId);
+      const res = cached || (await getFieldHistory({ sessionId }));
+      if (!cached) {
+        const sess = sessions.find((s) => s.id === sessionId);
+        if (sess?.status === "COMPLETED") {
+          routeCacheRef.current.set(sessionId, res);
+        }
+      }
+
       setRouteData({ sessionId, employeeName, ...res });
       setRouteFocus(null);
       setTab("routes");
@@ -200,8 +266,6 @@ export function FieldSalesClient({
     }
   }
 
-  const employees = live.employees || [];
-
   const filteredEmployees = useMemo(() => {
     const q = repQuery.trim().toLowerCase();
     return employees.filter((emp) => {
@@ -244,7 +308,6 @@ export function FieldSalesClient({
     [filteredEmployees],
   );
 
-  const onDutyCount = employees.filter((e) => e.isOnDuty).length;
   const movingCount = employees.filter((e) => e.liveLocation?.isMoving).length;
   const verifiedVisitCount = visits.filter(
     (v) => v.verificationStatus === "VERIFIED",
@@ -319,7 +382,7 @@ export function FieldSalesClient({
           return (
             <button
               key={t.id}
-              onClick={() => setTab(t.id)}
+              onClick={() => handleTabChange(t.id)}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium cursor-pointer ${
                 tab === t.id
                   ? "bg-primary text-primary-foreground"
@@ -332,6 +395,12 @@ export function FieldSalesClient({
           );
         })}
       </div>
+
+      {tabLoading && (
+        <div className="rounded-xl border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+          Loading {tab} data...
+        </div>
+      )}
 
       {/* LIVE MAP TAB */}
       {tab === "live" && (

@@ -2,6 +2,7 @@ import { and, asc, eq, gte, lte } from "drizzle-orm";
 import {
   db,
   employeeLocationHistory,
+  employeeTrackingSessions,
   employeeVisits,
   institutions,
 } from "@repo/db";
@@ -16,12 +17,23 @@ import {
   detectRouteStops,
 } from "@/modules/tracking/tracking.analytics";
 import { reverseGeocodeBatch } from "@/modules/tracking/tracking.geocode";
+import {
+  getCachedAdminJson,
+  setCachedAdminJson,
+} from "@/modules/tracking/tracking.redis";
 
 async function getHandler(req) {
   const { searchParams } = new URL(req.url);
   const sessionId = searchParams.get("sessionId");
   const employeeId = searchParams.get("employeeId");
   const date = searchParams.get("date");
+
+  if (sessionId) {
+    const cached = await getCachedAdminJson(`field_sales:admin:route:${sessionId}`);
+    if (cached) {
+      return apiSuccess("Route history fetched", cached);
+    }
+  }
 
   const conditions = [];
   const visitConditions = [];
@@ -92,7 +104,7 @@ async function getHandler(req) {
     ...computeVisitGeofence(v),
   }));
 
-  return apiSuccess("Route history fetched", {
+  const payload = {
     points,
     pointCount: points.length,
     distanceKm: computeRouteDistanceKm(points),
@@ -100,7 +112,20 @@ async function getHandler(req) {
     idleMinutes,
     movingMinutes,
     visits,
-  });
+  };
+
+  if (sessionId) {
+    const [sess] = await db
+      .select({ status: employeeTrackingSessions.status })
+      .from(employeeTrackingSessions)
+      .where(eq(employeeTrackingSessions.id, sessionId))
+      .limit(1);
+    if (sess?.status === "COMPLETED") {
+      await setCachedAdminJson(`field_sales:admin:route:${sessionId}`, payload, 600);
+    }
+  }
+
+  return apiSuccess("Route history fetched", payload);
 }
 
 export const GET = createProtectedRoute(getHandler, {

@@ -26,32 +26,7 @@ function formatNominatimAddress(data) {
   return null;
 }
 
-/**
- * Reverse geocode a (lat, lng) coordinate using Redis-cached Nominatim lookups.
- * Falls back gracefully to null on timeout/error so tracking APIs never fail.
- */
-export async function reverseGeocode(lat, lng) {
-  if (typeof lat !== "number" || typeof lng !== "number") return null;
-  const key = gridKey(lat, lng);
-
-  if (memoryGeoCache.has(key)) {
-    return memoryGeoCache.get(key);
-  }
-
-  const redisKey = `tracking:geo:rev:${key}`;
-  try {
-    const redis = await getRedisClient();
-    if (redis) {
-      const cached = await redis.get(redisKey);
-      if (cached) {
-        memoryGeoCache.set(key, cached);
-        return cached;
-      }
-    }
-  } catch {
-    // Non-fatal cache miss
-  }
-
+async function fetchNominatimAndCache(lat, lng, key) {
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`;
     const res = await fetch(url, {
@@ -68,9 +43,9 @@ export async function reverseGeocode(lat, lng) {
 
     memoryGeoCache.set(key, label);
     try {
-      const redis = await getRedisClient();
+      const redis = getRedisClient();
       if (redis) {
-        await redis.set(redisKey, label, { ex: GEO_TTL_SECONDS });
+        await redis.set(`tracking:geo:rev:${key}`, label, { ex: GEO_TTL_SECONDS });
       }
     } catch {
       // Non-fatal cache write
@@ -82,8 +57,35 @@ export async function reverseGeocode(lat, lng) {
 }
 
 /**
- * Reverse-geocode a list of { latitude, longitude } objects with grid deduplication
- * and a cap on uncached upstream lookups per request.
+ * Reverse geocode a (lat, lng) coordinate using Redis-cached Nominatim lookups.
+ */
+export async function reverseGeocode(lat, lng) {
+  if (typeof lat !== "number" || typeof lng !== "number") return null;
+  const key = gridKey(lat, lng);
+
+  if (memoryGeoCache.has(key)) {
+    return memoryGeoCache.get(key);
+  }
+
+  try {
+    const redis = getRedisClient();
+    if (redis) {
+      const cached = await redis.get(`tracking:geo:rev:${key}`);
+      if (cached) {
+        memoryGeoCache.set(key, cached);
+        return cached;
+      }
+    }
+  } catch {
+    // Non-fatal cache miss
+  }
+
+  return fetchNominatimAndCache(lat, lng, key);
+}
+
+/**
+ * Reverse-geocode a list of { latitude, longitude } objects using a single
+ * Redis mget round-trip for cached grid cells, plus a cap on uncached upstream lookups.
  */
 export async function reverseGeocodeBatch(coords = [], maxUncached = 5) {
   const results = new Map();
@@ -94,25 +96,42 @@ export async function reverseGeocodeBatch(coords = [], maxUncached = 5) {
       continue;
     }
     const k = gridKey(c.latitude, c.longitude);
-    if (!pendingKeys.has(k)) {
+    if (memoryGeoCache.has(k)) {
+      results.set(k, memoryGeoCache.get(k));
+    } else if (!pendingKeys.has(k)) {
       pendingKeys.set(k, { lat: c.latitude, lng: c.longitude });
     }
   }
 
-  let uncachedCount = 0;
-  const entries = [...pendingKeys.entries()];
-  await Promise.all(
-    entries.map(async ([k, { lat, lng }]) => {
-      if (memoryGeoCache.has(k)) {
-        results.set(k, memoryGeoCache.get(k));
-        return;
+  if (pendingKeys.size > 0) {
+    const keys = [...pendingKeys.keys()];
+    try {
+      const redis = getRedisClient();
+      if (redis && typeof redis.mget === "function") {
+        const values = await redis.mget(...keys.map((k) => `tracking:geo:rev:${k}`));
+        keys.forEach((k, idx) => {
+          const val = values?.[idx];
+          if (val) {
+            memoryGeoCache.set(k, val);
+            results.set(k, val);
+            pendingKeys.delete(k);
+          }
+        });
       }
-      if (uncachedCount >= maxUncached) return;
-      uncachedCount += 1;
-      const label = await reverseGeocode(lat, lng);
-      if (label) results.set(k, label);
-    }),
-  );
+    } catch {
+      // Non-fatal mget fallback
+    }
+  }
+
+  if (pendingKeys.size > 0) {
+    const toFetch = [...pendingKeys.entries()].slice(0, maxUncached);
+    await Promise.all(
+      toFetch.map(async ([k, { lat, lng }]) => {
+        const label = await fetchNominatimAndCache(lat, lng, k);
+        if (label) results.set(k, label);
+      }),
+    );
+  }
 
   return {
     getPlace(lat, lng) {

@@ -8,10 +8,20 @@ import {
 import { createProtectedRoute } from "@/lib/middleware";
 import { apiSuccess } from "@/modules/mobileAuth/mobileAuth.service";
 import { canAccessTrackingAdmin } from "@/modules/tracking/tracking.schema";
-import { getAllLiveLocations } from "@/modules/tracking/tracking.redis";
+import {
+  getAllLiveLocations,
+  getCachedAdminJson,
+  setCachedAdminJson,
+} from "@/modules/tracking/tracking.redis";
 import { reverseGeocodeBatch } from "@/modules/tracking/tracking.geocode";
 
+const ADMIN_LIVE_CACHE_KEY = "field_sales:admin:live:v1";
+
 async function getHandler() {
+  const cached = await getCachedAdminJson(ADMIN_LIVE_CACHE_KEY);
+  if (cached) {
+    return apiSuccess("Live field sales status fetched", cached);
+  }
   const [liveLocations, activeSessions, fieldReps] = await Promise.all([
     getAllLiveLocations(),
     db
@@ -112,11 +122,14 @@ async function getHandler() {
     };
   });
 
-  return apiSuccess("Live field sales status fetched", {
+  const payload = {
     liveLocations: enrichedLive,
     activeSessions,
     employees,
-  });
+  };
+  await setCachedAdminJson(ADMIN_LIVE_CACHE_KEY, payload, 10);
+
+  return apiSuccess("Live field sales status fetched", payload);
 }
 
 export const GET = createProtectedRoute(getHandler, {
