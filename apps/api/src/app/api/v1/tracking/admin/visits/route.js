@@ -3,6 +3,8 @@ import { db, employeeVisits, institutions, users } from "@repo/db";
 import { createProtectedRoute } from "@/lib/middleware";
 import { apiSuccess } from "@/modules/mobileAuth/mobileAuth.service";
 import { canAccessTrackingAdmin } from "@/modules/tracking/tracking.schema";
+import { computeVisitGeofence } from "@/modules/tracking/tracking.analytics";
+import { reverseGeocodeBatch } from "@/modules/tracking/tracking.geocode";
 
 async function getHandler(req) {
   const { searchParams } = new URL(req.url);
@@ -29,6 +31,8 @@ async function getHandler(req) {
       institutionId: employeeVisits.institutionId,
       institutionName: institutions.name,
       institutionAddress: institutions.address,
+      institutionLatitude: institutions.latitude,
+      institutionLongitude: institutions.longitude,
       sessionId: employeeVisits.sessionId,
       checkInAt: employeeVisits.checkInAt,
       checkOutAt: employeeVisits.checkOutAt,
@@ -43,12 +47,34 @@ async function getHandler(req) {
     .leftJoin(users, eq(employeeVisits.employeeId, users.id))
     .leftJoin(institutions, eq(employeeVisits.institutionId, institutions.id));
 
-  const visits = conditions.length
+  const rawVisits = conditions.length
     ? await query
         .where(and(...conditions))
         .orderBy(desc(employeeVisits.checkInAt))
         .limit(150)
     : await query.orderBy(desc(employeeVisits.checkInAt)).limit(150);
+
+  const checkInCoords = rawVisits
+    .filter(
+      (v) =>
+        typeof v.checkInLatitude === "number" &&
+        typeof v.checkInLongitude === "number",
+    )
+    .map((v) => ({
+      latitude: v.checkInLatitude,
+      longitude: v.checkInLongitude,
+    }));
+  const geo = await reverseGeocodeBatch(checkInCoords, 5);
+
+  const visits = rawVisits.map((v) => ({
+    ...v,
+    ...computeVisitGeofence(v),
+    checkInPlaceName:
+      typeof v.checkInLatitude === "number" &&
+      typeof v.checkInLongitude === "number"
+        ? geo.getPlace(v.checkInLatitude, v.checkInLongitude)
+        : null,
+  }));
 
   return apiSuccess("Visits fetched", { visits });
 }

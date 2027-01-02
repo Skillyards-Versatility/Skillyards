@@ -23,6 +23,10 @@ import {
   setLiveLocation,
   shouldUpdateDeviceHeartbeat,
 } from "../src/modules/tracking/tracking.redis.js";
+import {
+  computeVisitGeofence,
+  detectRouteStops,
+} from "../src/modules/tracking/tracking.analytics.js";
 
 describe("Field Sales Tracking Schemas & Distance", () => {
   it("enforces role boundaries for employee vs admin tracking", () => {
@@ -152,5 +156,51 @@ describe("Redis / In-Memory Live Location Cache", () => {
     assert.equal((await getCachedDailyActivity(uid, "2026-12-31"))?.visitsCount, 3);
     await invalidateDailyActivity(uid, "2026-12-31");
     assert.equal(await getCachedDailyActivity(uid, "2026-12-31"), null);
+  });
+});
+
+describe("Field Sales Analytics (Stops & Geofence)", () => {
+  it("detects stationary stops >= 10 minutes within 50m and computes idle/moving split", () => {
+    const t0 = new Date("2027-01-01T10:00:00.000Z").getTime();
+    const points = [
+      { latitude: 27.1767, longitude: 78.0081, capturedAt: new Date(t0).toISOString() },
+      { latitude: 27.17675, longitude: 78.00812, capturedAt: new Date(t0 + 6 * 60000).toISOString() },
+      { latitude: 27.17672, longitude: 78.00815, capturedAt: new Date(t0 + 15 * 60000).toISOString() },
+      { latitude: 27.185, longitude: 78.015, capturedAt: new Date(t0 + 25 * 60000).toISOString() },
+    ];
+    const res = detectRouteStops(points, { radiusMeters: 50, minDurationMinutes: 10 });
+    assert.equal(res.stops.length, 1);
+    assert.equal(res.stops[0].durationMinutes, 15);
+    assert.equal(res.idleMinutes, 15);
+    assert.equal(res.movingMinutes, 10);
+  });
+
+  it("classifies visit geofence as VERIFIED, MISMATCH, or UNVERIFIED", () => {
+    const verified = computeVisitGeofence({
+      checkInLatitude: 27.1767,
+      checkInLongitude: 78.0081,
+      institutionLatitude: 27.1769,
+      institutionLongitude: 78.0082,
+    });
+    assert.equal(verified.verificationStatus, "VERIFIED");
+    assert.ok(verified.distanceMeters < 50);
+
+    const mismatch = computeVisitGeofence({
+      checkInLatitude: 27.1767,
+      checkInLongitude: 78.0081,
+      institutionLatitude: 27.19,
+      institutionLongitude: 78.02,
+    });
+    assert.equal(mismatch.verificationStatus, "MISMATCH");
+    assert.ok(mismatch.distanceMeters > 1000);
+
+    const unverified = computeVisitGeofence({
+      checkInLatitude: 27.1767,
+      checkInLongitude: 78.0081,
+      institutionLatitude: null,
+      institutionLongitude: null,
+    });
+    assert.equal(unverified.verificationStatus, "UNVERIFIED");
+    assert.equal(unverified.distanceMeters, null);
   });
 });
